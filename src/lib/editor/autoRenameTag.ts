@@ -1,4 +1,5 @@
-import { EditorState, type Extension, type TransactionSpec } from "@codemirror/state";
+import { EditorState, Prec, type Extension, type TransactionSpec } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import { syntaxTree } from "@codemirror/language";
 import type { SyntaxNode } from "@lezer/common";
 
@@ -75,4 +76,50 @@ export function autoRenameTag(): Extension {
     const extra: TransactionSpec = { changes: { from: other.from, to: other.to, insert: newName } };
     return [tr, extra];
   });
+}
+
+const VOID_TAGS = new Set([
+  "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr",
+]);
+
+/** Tag name that a line ending in `>` opens, or null (also used by tests). */
+export function openedTag(before: string, after: string, rest?: string): string | null {
+  const m = /<([A-Za-z][\w.:-]*)(?:\s(?:"[^"]*"|'[^']*'|[^<>"'])*)?>$/.exec(before);
+  if (!m || before.endsWith("/>")) return null;
+  // only Vue blocks and tags with Vue attribute syntax (@click, :prop, v-if, #slot):
+  // the HTML parser handles the rest
+  const block = /^(script|style|template)$/i.test(m[1]);
+  if (!block && !/\s(?:@|:|v-|#)[\w-]/.test(m[0])) return null;
+  if (block && rest !== undefined && rest.includes(`</${m[1]}`)) return null;
+  const name = m[1];
+  if (VOID_TAGS.has(name.toLowerCase())) return null;
+  if (after.trimStart().startsWith(`</${name}`)) return null;
+  return name;
+}
+
+/**
+ * Fallback auto close for tags whose attributes confuse the HTML parser
+ * (e.g. Vue's `@click="count++"`). Runs only when the language's own
+ * auto close did nothing.
+ */
+export function autoCloseTagFallback(): Extension {
+  return Prec.low(
+    EditorView.inputHandler.of((view, from, to, text) => {
+      if (text !== ">" || from !== to || view.composing || view.state.readOnly) return false;
+      const line = view.state.doc.lineAt(from);
+      const before = line.text.slice(0, from - line.from) + ">";
+      const after = line.text.slice(to - line.from);
+      const name = openedTag(before, after, view.state.doc.sliceString(to));
+      if (!name) return false;
+      const insert = `></${name}>`;
+      const skip = after.startsWith(">") ? 1 : 0;
+      view.dispatch({
+        changes: { from, to: to + skip, insert },
+        selection: { anchor: from + 1 },
+        userEvent: "input.type",
+        scrollIntoView: true,
+      });
+      return true;
+    }),
+  );
 }

@@ -15,7 +15,7 @@ import type { LangId } from "../languages";
 import type { HelperSettings } from "../types";
 import { resolveHelpers } from "../helpers";
 import type { HelperId } from "../types";
-import { autoRenameTag } from "./autoRenameTag";
+import { autoCloseTagFallback, autoRenameTag } from "./autoRenameTag";
 import {
   LANGUAGE_SNIPPETS,
   mdiIconAddon,
@@ -127,16 +127,21 @@ function emmetSyntax(lang: LangId): string | null {
  * Build the CodeMirror extensions for a language with the user's helper
  * settings. Language packages are loaded lazily.
  */
-export async function buildExtensions(lang: LangId, saved: HelperSettings | undefined): Promise<Extension[]> {
+export async function buildExtensions(
+  lang: LangId,
+  saved: HelperSettings | undefined,
+  opts: { indent?: string; extraSources?: CompletionSource[]; wrap?: boolean } = {},
+): Promise<Extension[]> {
   const h = resolveHelpers(lang, saved);
   const exts: Extension[] = [
-    Prec.highest(indentUnit.of(lang === "python" ? "    " : "  ")),
+    Prec.highest(indentUnit.of(opts.indent ?? (lang === "python" ? "    " : "  "))),
     EditorState.tabSize.of(4),
     await languageSupport(lang, h),
   ];
 
   if (h.closeBrackets) exts.push(closeBrackets(), keymap.of(closeBracketsKeymap));
   if (h.autoRenameTag) exts.push(autoRenameTag());
+  if (h.autoCloseTag && (lang === "vue" || lang === "nuxt" || lang === "vuetify")) exts.push(autoCloseTagFallback());
 
   const emmet = emmetSyntax(lang);
   if (h.emmet && emmet) {
@@ -152,7 +157,8 @@ export async function buildExtensions(lang: LangId, saved: HelperSettings | unde
     if (h.sqlUpper) extra.push(sqlUpperSource);
     const snips = LANGUAGE_SNIPPETS[lang];
     if (snips) extra.push(snippetSource(snips));
-    extra.push(completeAnyWord);
+    if (opts.extraSources?.length) extra.push(...opts.extraSources);
+    else extra.push(completeAnyWord); // practice mode offers the ghost code's words instead
     exts.push(
       EditorState.languageData.of(() => extra.map((autocomplete) => ({ autocomplete }))),
       autocompletion({
@@ -164,6 +170,7 @@ export async function buildExtensions(lang: LangId, saved: HelperSettings | unde
     );
   }
 
-  exts.push(keymap.of([indentWithTab]), EditorView.lineWrapping);
+  exts.push(keymap.of([indentWithTab]));
+  if (opts.wrap !== false) exts.push(EditorView.lineWrapping);
   return exts;
 }

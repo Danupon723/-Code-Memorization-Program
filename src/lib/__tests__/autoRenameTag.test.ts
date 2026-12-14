@@ -43,3 +43,24 @@ describe("autoRenameTag", () => {
     expect(type(s, 6, 6, "!")).toBe("<div>h!i</div>");
   });
 });
+
+import { openedTag } from "../editor/autoRenameTag";
+describe("openedTag (vue auto close fallback)", () => {
+  it("closes tags with vue attributes", () => {
+    expect(openedTag('  <button @click="count++">', "")).toBe("button");
+    expect(openedTag('<v-btn :to="a > b">', "")).toBe("v-btn");
+  });
+  it("skips plain, void, self-closed and already closed tags", () => {
+    expect(openedTag("<button>", "")).toBe(null);
+    expect(openedTag('<input v-model="x">', "")).toBe(null);
+    expect(openedTag('<v-icon :icon="i" />', "")).toBe(null);
+    expect(openedTag('<b @click="x">', "</b>")).toBe(null);
+  });
+});
+
+describe("openedTag vue blocks", () => {
+  it("closes script/style blocks once", () => {
+    expect(openedTag("<script setup>", "", "")).toBe("script");
+    expect(openedTag("<script setup>", "", "\n</script>")).toBe(null);
+  });
+});

@@ -1,132 +1,91 @@
 "use client";
 
 import Link from "next/link";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { HELPER_INFO, LANGUAGES, langMeta } from "@/lib/languages";
 import { resolveHelpers } from "@/lib/helpers";
 import { rangeLabel } from "@/lib/notes";
-import {
-  backspace,
-  currentLine,
-  initialState,
-  nextMastery,
-  normalizeCode,
-  pressTab,
-  stats,
-  suggestion,
-  typeChars,
-  type TypingOptions,
-  type TypingState,
-} from "@/lib/typing";
+import { nextMastery, normalizeCode } from "@/lib/typing";
+import { commonPrefix, normalizeTyped } from "@/lib/editor/practice";
 import type { Snippet } from "@/lib/types";
 import { useData } from "./DataProvider";
 import { Markdown } from "./Markdown";
 import { IconBack, IconEdit, IconNote, IconStar } from "./icons";
 import { LangDot, Switch } from "./ui";
+import type { PracticeChange } from "./PracticeEditor";
 
-interface LineProps {
-  text: string;
-  num: number;
-  /** what was typed for this line, including its newline if any */
-  typed: string;
-  /** cursor index within the line, or -1 */
-  cursor: number;
-  hasNewline: boolean;
-  current: boolean;
-  shake: boolean;
-}
-
-const Line = memo(function Line({ text, num, typed, cursor, hasNewline, current, shake }: LineProps) {
-  const full = hasNewline ? text + "\n" : text;
-  const spans = [];
-  for (let i = 0; i < full.length; i++) {
-    const want = full[i];
-    let cls = "ch-todo";
-    let shown = want === "\n" ? " " : want;
-    if (i < typed.length) {
-      if (typed[i] === want) cls = "ch-ok";
-      else {
-        cls = "ch-bad";
-        if (want === "\n") shown = "↵";
-      }
-    } else if (i === cursor) cls = shake ? "ch-shake" : "ch-cur";
-    spans.push(
-      <span key={i} className={cls}>
-        {shown}
-      </span>,
-    );
-  }
-  if (full.length === 0 && cursor === 0) spans.push(<span key="e" className="ch-cur"> </span>);
-  return (
-    <div className={`flex transition-colors ${current ? "bg-chip" : ""}`}>
-      <span
-        className={`w-12 shrink-0 select-none pr-4 text-right ${current ? "text-acc" : "text-ghost"}`}
-        aria-hidden="true"
-      >
-        {num}
-      </span>
-      <span className="whitespace-pre">{spans}</span>
-    </div>
-  );
+const PracticeEditor = dynamic(() => import("./PracticeEditor").then((m) => m.PracticeEditor), {
+  ssr: false,
+  loading: () => <div className="h-[420px]" />,
 });
 
 const CONFETTI = ["#3ee6a8", "#a78bfa", "#f5c518", "#38bdf8", "#f472b6"];
-
-function splitLines(target: string) {
-  const ls = target.split("\n");
-  const out: { text: string; start: number; num: number; hasNewline: boolean }[] = [];
-  let off = 0;
-  for (let i = 0; i < ls.length; i++) {
-    out.push({ text: ls[i], start: off, num: i + 1, hasNewline: i < ls.length - 1 });
-    off += ls[i].length + 1;
-  }
-  return out;
-}
 
 function fmtTime(sec: number) {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 }
 
+interface Run {
+  doc: string;
+  line: number;
+  keystrokes: number;
+  errors: number;
+  combo: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+}
+
+const freshRun = (): Run => ({
+  doc: "",
+  line: 0,
+  keystrokes: 0,
+  errors: 0,
+  combo: 0,
+  startedAt: null,
+  finishedAt: null,
+});
+
+function runStats(r: Run, target: string, now: number) {
+  const end = r.finishedAt ?? now;
+  const ms = r.startedAt ? Math.max(end - r.startedAt, 1000) : 0;
+  const correct = r.finishedAt ? target.length : commonPrefix(r.doc, target);
+  return {
+    wpm: ms ? Math.round(correct / 5 / (ms / 60000)) : 0,
+    accuracy: r.keystrokes ? Math.max(0, Math.round(((r.keystrokes - r.errors) / r.keystrokes) * 100)) : 100,
+    seconds: r.startedAt ? Math.round((end - r.startedAt) / 1000) : 0,
+    progress: target.length ? correct / target.length : 0,
+  };
+}
+
 export function PracticeView({ snippet }: { snippet: Snippet }) {
   const { repo, settings, languages } = useData();
   const target = useMemo(() => normalizeCode(snippet.code), [snippet.code]);
-  const lines = useMemo(() => splitLines(target), [target]);
 
-  const opts: TypingOptions = { stopOnError: settings.stopOnError, helpers: settings.practiceHelpers };
-  const [st, setSt] = useState<TypingState>(initialState);
+  const [run, setRun] = useState<Run>(freshRun);
+  const [attempt, setAttempt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [focused, setFocused] = useState(false);
-  const [shake, setShake] = useState(false);
   const [result, setResult] = useState<{ before: number; after: number } | null>(null);
-  const taRef = useRef<HTMLTextAreaElement>(null);
-  const curLineRef = useRef<HTMLDivElement>(null);
-  const composing = useRef(false);
   const savedFor = useRef<number | null>(null);
 
-  const pos = st.typed.length;
-  const lineIdx = currentLine(st.typed);
-  const done = st.finishedAt !== null;
-  const s = stats(st, target, now);
-  const sug = opts.helpers && !done ? suggestion(target, st.typed) : null;
+  const lineIdx = run.line;
+  const done = run.finishedAt !== null;
+  const s = runStats(run, target, now);
 
   // tick the clock while practising
   useEffect(() => {
-    if (!st.startedAt || done) return;
+    if (!run.startedAt || done) return;
     const iv = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(iv);
-  }, [st.startedAt, done]);
-
-  // keep the current line visible
-  useEffect(() => {
-    curLineRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [lineIdx]);
+  }, [run.startedAt, done]);
 
   // save the session once per finish
   useEffect(() => {
-    if (!done || !repo || savedFor.current === st.finishedAt) return;
-    savedFor.current = st.finishedAt;
-    const fin = stats(st, target, st.finishedAt!);
+    if (!done || !repo || savedFor.current === run.finishedAt) return;
+    savedFor.current = run.finishedAt;
+    const fin = runStats(run, target, run.finishedAt!);
     const mastery = nextMastery(snippet.mastery, snippet.practiceCount, fin.wpm, fin.accuracy);
     setResult({ before: snippet.mastery, after: mastery });
     void repo.addSession({
@@ -135,65 +94,68 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
       mode: "ghost",
       wpm: fin.wpm,
       accuracy: fin.accuracy,
-      errors: st.errors,
+      errors: run.errors,
       durationSec: fin.seconds,
-      finishedAt: st.finishedAt!,
+      finishedAt: run.finishedAt!,
     });
     void repo.updateSnippet(snippet.id, {
       mastery,
       bestWpm: Math.max(snippet.bestWpm, fin.wpm),
       bestAccuracy: Math.max(snippet.bestAccuracy, fin.accuracy),
       practiceCount: snippet.practiceCount + 1,
-      lastPracticedAt: st.finishedAt!,
+      lastPracticedAt: run.finishedAt!,
     });
-  }, [done, repo, st, target, snippet]);
-
-  const focus = () => setTimeout(() => taRef.current?.focus(), 30);
+  }, [done, repo, run, target, snippet]);
 
   const restart = useCallback(() => {
-    setSt(initialState());
+    setRun(freshRun());
     setResult(null);
     setNow(Date.now());
-    focus();
+    setAttempt((a) => a + 1);
   }, []);
 
-  const apply = (next: TypingState) => {
-    if (next.errors > st.errors && opts.stopOnError) {
-      setShake(true);
-      setTimeout(() => setShake(false), 260);
-    }
-    setNow(Date.now());
-    setSt(next);
-  };
+  const onEdit = useCallback((info: { error: boolean; keystroke: boolean }) => {
+    const t = Date.now();
+    setNow(t);
+    setRun((r) =>
+      r.finishedAt
+        ? r
+        : {
+            ...r,
+            startedAt: r.startedAt ?? t,
+            keystrokes: r.keystrokes + (info.keystroke ? 1 : 0),
+            errors: r.errors + (info.error ? 1 : 0),
+            combo: info.error ? 0 : r.combo + 1,
+          },
+    );
+  }, []);
 
-  const onInput = (e: React.FormEvent<HTMLTextAreaElement>) => {
-    if (composing.current) return;
-    const v = e.currentTarget.value;
-    e.currentTarget.value = "";
-    if (v) apply(typeChars(st, target, v.replace(/\r/g, ""), opts, Date.now()));
-  };
+  const finalTarget = useMemo(() => normalizeTyped(target), [target]);
+  const onChange = useCallback(
+    (c: PracticeChange) => {
+      setRun((r) => {
+        if (r.finishedAt) return r;
+        const finished = normalizeTyped(c.doc) === finalTarget;
+        return { ...r, doc: c.doc, line: c.line, finishedAt: finished ? Date.now() : null };
+      });
+    },
+    [finalTarget],
+  );
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      apply(typeChars(st, target, "\n", opts, Date.now()));
-    } else if (e.key === "Tab") {
-      e.preventDefault();
-      apply(pressTab(st, target, opts, Date.now()));
-    } else if (e.key === "Backspace") {
-      e.preventDefault();
-      if (!opts.stopOnError) setSt(backspace(st));
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      restart();
-    }
-  };
+  // Esc restarts (unless the autocomplete popup is open: CodeMirror handles that one)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector(".cm-tooltip-autocomplete")) restart();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [restart]);
 
   const notes = snippet.lineNotes;
   const meta = langMeta(snippet.language);
   const helperOn = resolveHelpers(snippet.language, languages[snippet.language]?.helpers);
   const accent = s.accuracy >= 95 ? 3 : s.accuracy >= 85 ? 2 : 1;
-  const comboMilestone = st.combo >= 50 ? 50 : st.combo >= 25 ? 25 : st.combo >= 10 ? 10 : 0;
+  const comboMilestone = run.combo >= 50 ? 50 : run.combo >= 25 ? 25 : run.combo >= 10 ? 10 : 0;
 
   return (
     <motion.section initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
@@ -233,7 +195,7 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
           { k: "WPM", v: String(s.wpm), c: "text-acc" },
           { k: "ความแม่นยำ", v: `${s.accuracy}%`, c: "" },
           { k: "เวลา", v: fmtTime(s.seconds), c: "" },
-          { k: "คอมโบ", v: `x${st.combo}`, c: "text-acc2" },
+          { k: "คอมโบ", v: `x${run.combo}`, c: "text-acc2" },
         ].map((x) => (
           <div key={x.k} className="relative rounded-[12px] border border-line bg-panel px-4 py-3">
             <div className="text-[13px] text-mute">{x.k}</div>
@@ -274,79 +236,40 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
             <span className="h-2.5 w-2.5 rounded-full bg-[#f5c518]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#3ee6a8]" />
             <span className="ml-2 truncate">
-              {st.startedAt ? "Enter เว้นย่อหน้าให้ · Tab เติมคำหรือข้ามช่องว่าง · Esc เริ่มใหม่" : "คลิกที่โค้ดแล้วเริ่มพิมพ์ได้เลย"}
+              {settings.practiceHelpers
+                ? "พิมพ์ทับโค้ดเงาได้เลย · มีคำแนะนำขึ้นให้ กด Enter/Tab เพื่อเลือก · Esc เริ่มใหม่"
+                : "พิมพ์ทับโค้ดเงา · ปิดตัวช่วยอยู่ · Esc เริ่มใหม่"}
             </span>
             <button onClick={restart} className="relative z-[2] ml-auto h-8 shrink-0 rounded-lg border border-line px-3 text-ink">
               เริ่มใหม่
             </button>
           </div>
-          <div className="relative max-h-[60vh] overflow-auto py-4 font-mono text-[15px] leading-[1.9] sm:text-base">
-            {lines.map((l, i) => {
-              const end = l.start + l.text.length + (l.hasNewline ? 1 : 0);
-              const typedPart = st.typed.slice(l.start, end);
-              const cursor = !done && pos >= l.start && pos < end + (l.hasNewline ? 0 : 1) ? pos - l.start : -1;
-              return (
-                <div key={i} ref={i === lineIdx ? curLineRef : undefined}>
-                  <Line
-                    text={l.text}
-                    num={l.num}
-                    typed={typedPart}
-                    cursor={cursor}
-                    hasNewline={l.hasNewline}
-                    current={i === lineIdx && !done}
-                    shake={shake && cursor >= 0}
-                  />
-                </div>
-              );
-            })}
-            <textarea
-              ref={taRef}
-              aria-label="พิมพ์โค้ดตามที่นี่"
-              autoFocus
-              spellCheck={false}
-              autoCapitalize="off"
-              autoComplete="off"
-              autoCorrect="off"
-              onInput={onInput}
-              onKeyDown={onKeyDown}
-              onCompositionStart={() => (composing.current = true)}
-              onCompositionEnd={(e) => {
-                composing.current = false;
-                onInput(e as unknown as React.FormEvent<HTMLTextAreaElement>);
-              }}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              className="absolute inset-0 h-full w-full cursor-text resize-none border-0 opacity-0"
+          <div className="py-2 font-mono">
+            <PracticeEditor
+              key={`${attempt}-${settings.stopOnError}-${settings.practiceHelpers}`}
+              target={target}
+              lang={snippet.language}
+              helperSettings={languages[snippet.language]?.helpers}
+              stopOnError={settings.stopOnError}
+              helpers={settings.practiceHelpers}
+              onEdit={onEdit}
+              onChange={onChange}
+              onFocusChange={setFocused}
             />
           </div>
           <div className="flex min-h-12 flex-wrap items-center gap-2.5 border-t border-line px-4 py-2 text-[13px] text-mute">
-            {sug ? (
-              <motion.span
-                key={sug.typedPart + sug.rest}
-                initial={{ scale: 0.9, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                className="flex items-center gap-2.5 rounded-lg border border-acc2 bg-chip py-1 pl-1 pr-2"
-              >
-                <kbd className="rounded-md bg-acc2 px-2 py-0.5 font-mono text-xs text-white">Tab</kbd>
-                <span className="font-mono text-sm text-ink">
-                  <span className="text-acc">{sug.typedPart}</span>
-                  {sug.rest}
-                </span>
-              </motion.span>
-            ) : (
-              <span>
-                {opts.helpers
-                  ? "พิมพ์ 2 ตัวอักษรแรกของคำ แล้วกด Tab เพื่อเติมคำ"
-                  : "ปิดตัวช่วยอยู่: ฝึกจำแบบไม่มีตัวช่วย"}
-              </span>
-            )}
+            <span>
+              {settings.practiceHelpers
+                ? "ตัวช่วยเหมือน VS Code: เติมคำอัตโนมัติ ปิดวงเล็บ/แท็กให้ Emmet และ Ctrl+/ คอมเมนต์ ตัวช่วยที่ตรงกับโค้ดเงานับว่าถูก"
+                : "ปิดตัวช่วยอยู่: ฝึกจำแบบพิมพ์เองทุกตัว"}
+            </span>
             <div className="ml-auto flex flex-wrap items-center gap-4">
               <label className="relative z-[2] flex items-center gap-2 text-ink">
                 <Switch
                   on={settings.stopOnError}
                   onChange={(v) => {
                     void repo?.saveSettings({ stopOnError: v });
-                    focus();
+                    restart();
                   }}
                   label="หยุดเมื่อพิมพ์ผิด"
                 />
@@ -357,7 +280,7 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
                   on={settings.practiceHelpers}
                   onChange={(v) => {
                     void repo?.saveSettings({ practiceHelpers: v });
-                    focus();
+                    restart();
                   }}
                   label="ตัวช่วยพิมพ์"
                 />
@@ -471,7 +394,7 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
               ))}
             </div>
             <p className="mt-2 text-xs text-mute">
-              ตัวช่วยเหล่านี้ใช้ในตัวแก้ไขโค้ด ตอนฝึกใช้แค่ Tab เติมคำและเยื้องอัตโนมัติ
+              ตัวช่วยเหล่านี้ทำงานตอนฝึกด้วย ปิด/เปิดได้ที่หน้าภาษา
             </p>
           </div>
         </aside>
