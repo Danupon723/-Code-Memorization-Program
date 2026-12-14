@@ -1,0 +1,202 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root,
+.dark {
+  --bg: #0b0f17;
+  --panel: #121826;
+  --line: #243049;
+  --ink: #e6edf7;
+  --mute: #97a3ba;
+  --ghost: #6b7a96;
+  --acc: #3ee6a8;
+  --acc2: #a78bfa;
+  --bad: #f0506e;
+  --chip: #1a2233;
+  --onacc: #05140e;
+  color-scheme: dark;
+}
+
+.light {
+  --bg: #f4f6fb;
+  --panel: #ffffff;
+  --line: #dde3ee;
+  --ink: #121826;
+  --mute: #556073;
+  --ghost: #8f99ab;
+  --acc: #0a7f58;
+  --acc2: #6d28d9;
+  --bad: #d92d4a;
+  --chip: #eaeef6;
+  --onacc: #ffffff;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-ghost: var(--ghost);
+  --color-acc: var(--acc);
+  --color-acc2: var(--acc2);
+  --color-bad: var(--bad);
+  --color-chip: var(--chip);
+  --color-onacc: var(--onacc);
+  --font-sans: var(--font-thai), system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, monospace;
+}
+
+@layer base {
+html {
+  background: var(--bg);
+  color: var(--ink);
+  transition:
+    background-color 0.35s,
+    color 0.35s;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+/* Ligatures would show <= as ≤, which no longer matches what is typed. */
+.font-mono,
+code,
+pre,
+kbd,
+.cm-editor {
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "calt" 0,
+    "liga" 0;
+}
+
+a {
+  color: var(--acc);
+}
+}
+
+/* practice view */
+.ch-ok {
+  color: var(--acc);
+}
+.ch-bad {
+  color: #fff;
+  background: var(--bad);
+  border-radius: 2px;
+}
+.ch-todo {
+  color: var(--ghost);
+}
+.ch-cur {
+  color: var(--ink);
+  box-shadow: inset 0 -3px var(--acc);
+  animation: cm-blink 1s steps(2) infinite;
+}
+.ch-shake {
+  animation:
+    cm-shake 0.25s,
+    cm-blink 1s steps(2) infinite;
+  box-shadow: inset 0 -3px var(--bad);
+  color: var(--bad);
+}
+
+@keyframes cm-blink {
+  50% {
+    box-shadow: none;
+  }
+}
+@keyframes cm-shake {
+  25% {
+    transform: translateX(-2px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+
+.conf {
+  position: absolute;
+  top: -16px;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  animation: cm-fall 1.9s ease-in forwards;
+}
+@keyframes cm-fall {
+  to {
+    transform: translateY(110vh) rotate(560deg);
+    opacity: 0;
+  }
+}
+
+/* CodeMirror inside our panels */
+.cm-editor {
+  font-size: 14px;
+}
+.cm-editor.cm-focused {
+  outline: none;
+}
+.cm-tooltip-autocomplete .mdi {
+  font-size: 18px;
+}
+.cm-completionInfo .mdi {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.prose-note h1,
+.prose-note h2,
+.prose-note h3 {
+  font-weight: 600;
+  margin: 0.6em 0 0.3em;
+}
+.prose-note p {
+  margin: 0.4em 0;
+}
+.prose-note ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.prose-note ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.prose-note code {
+  font-family: var(--font-mono);
+  background: var(--chip);
+  padding: 0 0.3em;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+.prose-note pre {
+  background: var(--bg);
+  padding: 0.6em 0.8em;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+.prose-note pre code {
+  background: none;
+  padding: 0;
+}
+.prose-note table {
+  border-collapse: collapse;
+}
+.prose-note th,
+.prose-note td {
+  border: 1px solid var(--line);
+  padding: 0.2em 0.6em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
