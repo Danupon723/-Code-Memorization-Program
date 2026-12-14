@@ -61,6 +61,43 @@ export function cleanBeforeCursor(doc: Text, head: number, lines: string[]): boo
 
 // ---------- ghost text ----------
 
+/**
+ * Where to draw the faded rest of a target line. `col` is the cursor column
+ * (or the end of a line the cursor is not on). Text after the cursor (put
+ * there by auto close of quotes, brackets or tags) is matched into the rest
+ * of the target, and the ghost is drawn in the gaps between those characters,
+ * so the line still reads as the full target.
+ */
+export function ghostSegments(
+  want: string,
+  col: number,
+  text: string,
+  cursorLine = true,
+): { at: number; text: string }[] {
+  const rest = want.slice(col);
+  if (!rest) return [];
+  // a line the cursor left: only continue it when what is there is right
+  if (!cursorLine && !want.startsWith(text)) return [];
+  const after = text.slice(col);
+  if (!after) return [{ at: col, text: rest }];
+  // match the characters after the cursor into `rest`, from the end
+  const pos: number[] = new Array(after.length);
+  let j = rest.length - 1;
+  for (let i = after.length - 1; i >= 0; i--) {
+    while (j >= 0 && rest[j] !== after[i]) j--;
+    if (j < 0) return [];
+    pos[i] = j--;
+  }
+  const out: { at: number; text: string }[] = [];
+  let from = 0;
+  for (let i = 0; i <= after.length; i++) {
+    const to = i < after.length ? pos[i] : rest.length;
+    if (to > from) out.push({ at: col + i, text: rest.slice(from, to) });
+    from = to + 1;
+  }
+  return out;
+}
+
 class GhostWidget extends WidgetType {
   constructor(readonly text: string) {
     super();
@@ -134,30 +171,21 @@ function buildDecorations(state: EditorState, lines: string[]): DecorationSet {
       marks.push([0, upto]);
     }
     // ghost for the rest of this line
-    let ghostAt = -1;
-    let ghost = "";
-    if (want !== undefined) {
-      if (n === curLine) {
-        const col = head - line.from;
-        const after = text.slice(col);
-        let rest = want.slice(col);
-        if (after && rest.endsWith(after)) rest = rest.slice(0, rest.length - after.length);
-        else if (after) rest = "";
-        ghostAt = head;
-        ghost = rest;
-      } else if (text.length < want.length && want.startsWith(text)) {
-        ghostAt = line.to;
-        ghost = want.slice(text.length);
-      }
-    }
+    const ghosts =
+      want === undefined
+        ? []
+        : n === curLine
+          ? ghostSegments(want, head - line.from, text)
+          : ghostSegments(want, text.length, text, false);
     // emit in position order
     const items: { from: number; to: number; deco: Decoration }[] = marks.map(([a, z]) => ({
       from: line.from + a,
       to: line.from + z,
       deco: badMark,
     }));
-    if (ghost && ghostAt >= 0) {
-      items.push({ from: ghostAt, to: ghostAt, deco: Decoration.widget({ widget: new GhostWidget(ghost), side: 1 }) });
+    for (const g of ghosts) {
+      const at = line.from + g.at;
+      items.push({ from: at, to: at, deco: Decoration.widget({ widget: new GhostWidget(g.text), side: 1 }) });
     }
     items.sort((x, y) => x.from - y.from || x.to - y.to);
     for (const it of items) b.add(it.from, it.to, it.deco);
