@@ -76,6 +76,12 @@ export function PracticeEditor({
   return (
     <CodeMirror
       ref={ref}
+      onCreateEditor={(view) => {
+        // test hook: lets automated browser tests read the editor state
+        if (typeof window !== "undefined" && window.location.search.includes("cmdebug")) {
+          (window as unknown as { __cm?: unknown }).__cm = view;
+        }
+      }}
       value=""
       autoFocus
       theme="none"

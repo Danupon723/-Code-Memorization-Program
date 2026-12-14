@@ -56,3 +56,34 @@ describe("ghostSegments on other lines", () => {
     expect(ghostSegments("abc", 1, "a", false)).toEqual([{ at: 1, text: "bc" }]);
   });
 });
+
+import { enterSkipTarget, overtypeTarget } from "../editor/practice";
+describe("overtype pending closers", () => {
+  const target = "function f() {\n  return 1;\n}";
+  it("types over a } that Enter pushed down", () => {
+    const doc = "function f() {\n  return 1;\n  \n}";
+    const head = doc.indexOf("1;") + 2; // end of 'return 1;'
+    expect(enterSkipTarget(doc.replace("\n  \n}", "\n}"), head, target)).toEqual({ from: head, to: head + 1, cursor: head + 1 });
+    expect(enterSkipTarget(doc, head, target)).toEqual({ from: head, to: head + 4, cursor: head + 1 });
+    expect(overtypeTarget("function f() {\n  return 1;\n}", target.length - 1, target, "}")).toBe(target.length - 1);
+  });
+  it("does not eat the user's own code", () => {
+    const doc = "a(\nfoo)";
+    expect(overtypeTarget(doc, 2, "a()\nfoo)", ")")).toBe(-1);
+  });
+});
+
+describe("overtype close tags", () => {
+  it("types over an auto-closed tag name", () => {
+    const target = "<b>Hi</b>";
+    expect(overtypeTarget("<b>Hi</b>", 5, target, "<")).toBe(5);
+    expect(overtypeTarget("<b>Hi</b>", 7, target, "b")).toBe(7);
+  });
+});
+
+describe("overtype only the matching token", () => {
+  it("does not merge a pushed-down close tag into a new opening tag", () => {
+    const target = "<template>\n  <button>";
+    expect(overtypeTarget("<template>\n  \n</template>", 13, target, "<")).toBe(-1);
+  });
+});

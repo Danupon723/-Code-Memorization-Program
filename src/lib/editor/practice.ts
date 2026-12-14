@@ -17,7 +17,13 @@ import {
   type DecorationSet,
 } from "@codemirror/view";
 import { insertNewlineAndIndent } from "@codemirror/commands";
-import { completionStatus, type Completion, type CompletionSource } from "@codemirror/autocomplete";
+import {
+  closeCompletion,
+  completionStatus,
+  selectedCompletion,
+  type Completion,
+  type CompletionSource,
+} from "@codemirror/autocomplete";
 
 /**
  * Practice mode on a real CodeMirror editor: the user types into an empty
@@ -224,10 +230,115 @@ function setIndent(state: EditorState, lineNo: number, indent: string) {
 
 let draftingEnter = false;
 
+/** Text that helpers insert ahead of the cursor: closers, quotes, close tags. */
+export function onlyAutoInserted(text: string): boolean {
+  return text.replace(/<\/[\w.:-]*>/g, "").replace(/[\s)\]}>;,'"`]/g, "") === "";
+}
+
+/**
+ * Where typing `ch` at `head` should "type over" a character that a helper
+ * already put ahead of the cursor, possibly on a following line (like a `}`
+ * pushed down by Enter). Returns the position of that character, or -1.
+ */
+export function overtypeTarget(doc: string, head: number, target: string, ch: string): number {
+  if (ch.length !== 1 || /\s/.test(ch) || target[head] !== ch) return -1;
+  if (doc.slice(0, head) !== target.slice(0, head)) return -1;
+  let q = head;
+  while (q < doc.length && /\s/.test(doc[q])) q++;
+  if (doc[q] !== ch) return -1;
+  // inside a close tag that auto close wrote (`</di|v>`), its name counts too
+  let tail = doc.slice(head);
+  const open = /<\/?[\w.:-]*$/.exec(doc.slice(0, head));
+  if (open && q === head) tail = open[0] + tail;
+  if (!onlyAutoInserted(tail)) return -1;
+  // the whole token there (a bracket, or a close tag) must be what the target has here
+  const tag = /^[^<>\s]*>/.exec(doc.slice(q));
+  const token = open && q === head && tag ? tag[0] : /^<\/[\w.:-]*>/.exec(doc.slice(q))?.[0] ?? doc[q];
+  if (target.slice(head, head + token.length) !== token) return -1;
+  return q;
+}
+
+/**
+ * Enter where the next target line is already below the cursor (a close
+ * bracket or tag that auto close pushed down): returns the edit that moves
+ * there, dropping blank lines in between, or null.
+ */
+export function enterSkipTarget(
+  doc: string,
+  head: number,
+  target: string,
+): { from: number; to: number; cursor: number } | null {
+  if (target[head] !== "\n" || doc.slice(0, head) !== target.slice(0, head)) return null;
+  const after = doc.slice(head);
+  if (!after.includes("\n") || !onlyAutoInserted(after)) return null;
+  const nl = after.indexOf("\n");
+  if (after.slice(0, nl).trim()) return null;
+  // first non-blank line below
+  let start = head + nl + 1;
+  while (true) {
+    const end = doc.indexOf("\n", start);
+    const text = doc.slice(start, end < 0 ? doc.length : end);
+    if (text.trim() || end < 0) break;
+    start = end + 1;
+  }
+  const nextDoc = doc.slice(start).split("\n")[0];
+  const nextT = target.slice(head + 1).split("\n")[0];
+  if (!nextDoc.trim() || nextDoc.trim() !== nextT.trim()) return null;
+  const want = /^\s*/.exec(nextT)![0];
+  const have = /^\s*/.exec(nextDoc)![0].length;
+  // replace [head, start + indentation) with "\n" + the target's indentation
+  return { from: head, to: start + have, cursor: head + 1 + want.length };
+}
+
+function overtypeHandler(target: string) {
+  return EditorView.inputHandler.of((view, from, to, text) => {
+    if (from !== to || view.composing) return false;
+    const doc = view.state.doc.toString();
+    const q = overtypeTarget(doc, from, target, text);
+    if (q < 0 || q === from) return q === from ? moveOver(view, from, text) : false;
+    view.dispatch({
+      changes: { from, to: q + 1, insert: text },
+      selection: { anchor: from + 1 },
+      userEvent: "input.type",
+      scrollIntoView: true,
+    });
+    return true;
+  });
+}
+
+function moveOver(view: EditorView, at: number, text: string): boolean {
+  view.dispatch({
+    changes: { from: at, to: at + 1, insert: text },
+    selection: { anchor: at + 1 },
+    userEvent: "input.type",
+    scrollIntoView: true,
+  });
+  return true;
+}
+
 function enterMatchingTarget(lines: string[]) {
   return (view: EditorView): boolean => {
-    // let the autocomplete popup take Enter first, like VS Code
-    if (completionStatus(view.state) === "active") return false;
+    // let the autocomplete popup take Enter first, like VS Code, unless the
+    // word is already typed in full (then Enter means a new line)
+    if (completionStatus(view.state) === "active") {
+      const sel = selectedCompletion(view.state);
+      const head = view.state.selection.main.head;
+      const line = view.state.doc.lineAt(head);
+      const word = /[\w$-]+$/.exec(line.text.slice(0, head - line.from))?.[0];
+      if (!sel || sel.label !== word) return false;
+      closeCompletion(view);
+    }
+    const skip = enterSkipTarget(view.state.doc.toString(), view.state.selection.main.head, lines.join("\n"));
+    if (skip) {
+      const indent = lines.join("\n").slice(skip.from + 1, skip.cursor);
+      view.dispatch({
+        changes: { from: skip.from, to: skip.to, insert: "\n" + indent },
+        selection: { anchor: skip.cursor },
+        scrollIntoView: true,
+        userEvent: "input",
+      });
+      return true;
+    }
     // run the normal Enter without dispatching, then fix the indentation to
     // match the target, and dispatch both as one edit (so stop-on-error sees
     // the final result, not the language's guess)
@@ -322,6 +433,7 @@ export function practiceExtensions(
   return [
     ghostField(lines),
     Prec.highest(keymap.of([{ key: "Enter", run: enterMatchingTarget(lines) }])),
+    Prec.highest(overtypeHandler(target)),
     // no paste / drop: practice means typing
     EditorState.transactionFilter.of((tr) => {
       if (draftingEnter) return tr;

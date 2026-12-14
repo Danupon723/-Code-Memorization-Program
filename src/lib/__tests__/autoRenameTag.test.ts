@@ -34,6 +34,11 @@ describe("autoRenameTag", () => {
     const i = '<template>\n  <v-btn'.length;
     expect(type(s, i, i, "-x")).toContain("<v-btn-x color=\"primary\">Go</v-btn-x>");
   });
+  it("leaves the close tag alone while a new tag is being typed", () => {
+    const s = make('<template>\n  <v-list>\n    <v-list\n  </v-list>\n</template>', vue());
+    const i = '<template>\n  <v-list>\n    <v-list'.length;
+    expect(type(s, i, i, "-")).toContain("<v-list-\n  </v-list>");
+  });
   it("works in JSX", () => {
     const s = make("const a = <div>x</div>;", javascript({ jsx: true }));
     expect(type(s, 14, 14, "v")).toBe("const a = <divv>x</divv>;");

@@ -69,6 +69,10 @@ export function autoRenameTag(): Extension {
     if (!name) return tr;
     const other = partner(name);
     if (!other) return tr;
+    // both tags must be finished (`<x ...>` / `</x>`): a tag still being
+    // typed, like `<v-list` above `</v-list>`, is a new element, not a rename
+    const closed = (n: SyntaxNode) => state.sliceDoc(n.parent!.to - 1, n.parent!.to) === ">";
+    if (!closed(name) || !closed(other)) return tr;
     const oldName = state.sliceDoc(name.from, name.to);
     if (state.sliceDoc(other.from, other.to) !== oldName) return tr;
     const newName = oldName.slice(0, fromA - name.from) + text + oldName.slice(toA - name.from);
