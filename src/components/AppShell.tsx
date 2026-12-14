@@ -6,6 +6,7 @@ import { Suspense, type ReactNode } from "react";
 import { useData } from "./DataProvider";
 import { IconBook, IconMoon, IconPlus, IconSun } from "./icons";
 import { SignInScreen } from "./SignInScreen";
+import { CloudErrorToast } from "./CloudErrorToast";
 
 function ThemeToggle() {
   const toggle = () => {
@@ -130,6 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ) : (
         children
       )}
+      <CloudErrorToast />
     </div>
   );
 }
