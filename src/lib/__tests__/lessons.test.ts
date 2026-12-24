@@ -119,6 +119,6 @@ describe("lesson progress", () => {
   it("goes to the next level, then the next lesson, then the category", () => {
     expect(nextStep("js1", 0)).toEqual({ kind: "level", level: 1 });
     expect(nextStep("js1", 2)).toEqual({ kind: "lesson", id: "js2" });
-    expect(nextStep("js4", 2)).toEqual({ kind: "category" });
+    expect(nextStep("js10", 2)).toEqual({ kind: "category" });
   });
 });

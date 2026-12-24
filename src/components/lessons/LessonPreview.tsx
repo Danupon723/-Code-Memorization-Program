@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { LESSONS } from "@/lib/lessons/content";
 import { isLineDone, type Run } from "@/lib/lessons/engine";
 
@@ -58,6 +58,227 @@ function Total({ done }: { done: (n: number) => boolean }) {
   );
 }
 
+type Shown = { done: (n: number) => boolean };
+const HTMLBTN = `ty-drop h-11 min-w-[88px] rounded-[3px] border border-[#767676] bg-[#efefef] px-3 active:bg-[#ddd] disabled:text-[#8a8a8a] ${BROWSER}`;
+const TEXT = "ty-drop m-0 font-[Arial,sans-serif]";
+const VSHEET = "ty-drop w-full max-w-[300px] rounded-[4px] border border-[#e0e0e0] bg-white text-[#212121]";
+
+function Toggle({ done }: Shown) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Stack>
+      {done(2) && <Value>open = {String(open)}</Value>}
+      {done(6) && (
+        <button type="button" onClick={() => setOpen(!open)} className={HTMLBTN}>
+          Menu
+        </button>
+      )}
+      {done(7) && open && <p className={TEXT}>Tea, Coffee</p>}
+      {done(8) && !open && <p className={TEXT}>Closed</p>}
+    </Stack>
+  );
+}
+
+function Agree({ done }: Shown) {
+  const [agree, setAgree] = useState(false);
+  return (
+    <Stack>
+      {done(2) && <Value>agree = {String(agree)}</Value>}
+      <div className="flex items-center gap-3">
+        {done(6) && (
+          <input type="checkbox" aria-label="ช่องติ๊ก agree" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="ty-drop h-6 w-6" />
+        )}
+        {done(7) && (
+          <button type="button" disabled={!agree} className={HTMLBTN}>
+            Send
+          </button>
+        )}
+      </div>
+    </Stack>
+  );
+}
+
+function Todos({ done }: Shown) {
+  const [draft, setDraft] = useState("");
+  const [todos, setTodos] = useState<string[]>([]);
+  return (
+    <Stack>
+      {done(3) && <Value>todos มี {todos.length} รายการ</Value>}
+      {done(12) && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setTodos([...todos, draft]);
+            setDraft("");
+          }}
+        >
+          <input aria-label="ช่องกรอก draft" value={draft} onChange={(e) => setDraft(e.target.value)} className={`w-[200px] ${FIELD}`} />
+        </form>
+      )}
+      {done(14) &&
+        todos.map((t, i) => (
+          <p key={i} className={TEXT}>
+            {t}
+          </p>
+        ))}
+    </Stack>
+  );
+}
+
+function Watcher({ done }: Shown) {
+  const [size, setSize] = useState(1);
+  return (
+    <Stack>
+      {done(2) && <Value>size = {size}</Value>}
+      {done(10) && (
+        <button type="button" aria-label="เพิ่มค่า size" onClick={() => setSize(size + 1)} className={HTMLBTN}>
+          {size}
+        </button>
+      )}
+      {done(11) && size > 1 && (
+        <p key={size} className={TEXT}>
+          {size - 1} to {size}
+        </p>
+      )}
+    </Stack>
+  );
+}
+
+function Loader({ done }: Shown) {
+  const [loaded, setLoaded] = useState(false);
+  const ready = done(14);
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => setLoaded(true), 1200);
+    return () => clearTimeout(t);
+  }, [ready]);
+  return (
+    <Stack>
+      <Value>users มี {loaded ? 2 : 0} รายการ</Value>
+      {done(10) && !loaded && <p className={TEXT}>Loading</p>}
+      {loaded &&
+        ["Mali", "Ton"].map((n) => (
+          <p key={n} className={TEXT}>
+            {n}
+          </p>
+        ))}
+    </Stack>
+  );
+}
+
+function Child({ done }: Shown) {
+  const [picks, setPicks] = useState(0);
+  return (
+    <Stack>
+      <Value>แม่ส่ง name = &apos;Mali&apos;</Value>
+      {done(6) && (
+        <button type="button" onClick={() => setPicks(picks + 1)} className={HTMLBTN}>
+          {done(7) && "Mali"}
+        </button>
+      )}
+      {picks > 0 && <Value key={picks}>แม่ได้รับ pick {picks} ครั้ง</Value>}
+    </Stack>
+  );
+}
+
+function Options({ done }: Shown) {
+  const [size, setSize] = useState("");
+  const [iced, setIced] = useState(false);
+  return (
+    <div className="flex w-full max-w-[300px] flex-col gap-4">
+      <select
+        aria-label="Size"
+        value={size}
+        onChange={(e) => setSize(e.target.value)}
+        className="ty-drop h-14 w-full rounded-t-[4px] border-b border-[#8a8a8a] bg-[#f0f0f0] px-3 text-base text-[#212121]"
+      >
+        <option value="" disabled>
+          Size
+        </option>
+        {["S", "M", "L"].map((s) => (
+          <option key={s}>{s}</option>
+        ))}
+      </select>
+      {done(7) && (
+        <button type="button" role="switch" aria-checked={iced} onClick={() => setIced(!iced)} className="ty-drop flex min-h-11 items-center gap-3">
+          <span className="relative h-3.5 w-9 rounded-full" style={{ background: iced && done(8) ? "#8FB9E0" : "#a8a8a8" }}>
+            <span
+              className="absolute -top-[3px] h-5 w-5 rounded-full border border-[#8a8a8a] transition-[left] duration-200"
+              style={{ left: iced ? 18 : -2, background: iced && done(8) ? "#1867C0" : "#fff" }}
+            />
+          </span>
+          Iced
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Confirm({ done }: Shown) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="grid min-h-[200px] w-full place-items-center">
+      {open && done(7) ? (
+        <div className="grid h-full w-full place-items-center rounded-[4px] bg-black/40 p-4">
+          <div role="dialog" aria-label="Delete it?" className={`${VSHEET} p-2`}>
+            <div className="px-4 py-2 text-xl font-medium">Delete it?</div>
+            <button type="button" onClick={() => setOpen(false)} className={VBTN}>
+              No
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className={`${VBTN} border border-[#c4c4c4] bg-white text-[#212121]`}>
+          Delete
+        </button>
+      )}
+    </div>
+  );
+}
+
+const DRINKS: [name: string, price: number][] = [
+  ["Mocha", 60],
+  ["Espresso", 45],
+  ["Green tea", 50],
+];
+
+function DataTable({ done }: Shown) {
+  const [sort, setSort] = useState<{ col: 0 | 1; up: boolean } | null>(null);
+  const rows = sort ? [...DRINKS].sort((a, b) => (a[sort.col] < b[sort.col] ? -1 : 1) * (sort.up ? 1 : -1)) : DRINKS;
+  return (
+    <div className={VSHEET}>
+      <table className="w-full border-collapse text-left text-sm">
+        <thead>
+          <tr>
+            {(["Name", "Price"] as const).map((h, i) => {
+              const col = i as 0 | 1;
+              const on = sort?.col === col;
+              return done(2 + i) ? (
+                <th key={h} aria-sort={on ? (sort.up ? "ascending" : "descending") : undefined} className="border-b border-[#e0e0e0] font-medium">
+                  <button type="button" onClick={() => setSort({ col, up: on ? !sort.up : true })} className="h-12 w-full px-4 text-left">
+                    {h} {on && (sort.up ? "↑" : "↓")}
+                  </button>
+                </th>
+              ) : null;
+            })}
+          </tr>
+        </thead>
+        {done(5) && (
+          <tbody>
+            {rows.map(([name, price]) => (
+              <tr key={name}>
+                <td className="h-11 border-b border-[#e0e0e0] px-4">{name}</td>
+                <td className="border-b border-[#e0e0e0] px-4">{price}</td>
+              </tr>
+            ))}
+          </tbody>
+        )}
+      </table>
+      {done(6) && <div className="ty-drop px-4 py-3 text-right text-xs text-[#5f5f5f]">Items per page: 5 &nbsp; 1-3 of 3</div>}
+    </div>
+  );
+}
+
 const PREVIEWS: Record<string, { from: number; Show: Preview }> = {
   vue1: { from: 2, Show: Counter },
   vue2: { from: 2, Show: NameField },
@@ -79,6 +300,12 @@ const PREVIEWS: Record<string, { from: number; Show: Preview }> = {
     ),
   },
   vue4: { from: 2, Show: Total },
+  vue5: { from: 2, Show: Toggle },
+  vue6: { from: 2, Show: Agree },
+  vue7: { from: 3, Show: Todos },
+  vue8: { from: 2, Show: Watcher },
+  vue9: { from: 2, Show: Loader },
+  vue10: { from: 1, Show: Child },
   vtf1: {
     from: 0,
     Show: ({ done }) => (
@@ -168,6 +395,67 @@ const PREVIEWS: Record<string, { from: number; Show: Preview }> = {
       </div>
     ),
   },
+  vtf5: {
+    from: 2,
+    Show: ({ done }) => (
+      <div className={`${VSHEET} py-2`}>
+        <div className="flex min-h-12 items-center gap-6 px-4 py-2">
+          {done(4) && (
+            <svg className="ty-drop shrink-0" width="24" height="24" viewBox="0 0 24 24" fill="#5f5f5f" aria-hidden="true">
+              <path d="M2,21H20V19H2M20,8H18V5H20M20,3H4V13A4,4 0 0,0 8,17H14A4,4 0 0,0 18,13V10H20A2,2 0 0,0 22,8V5C22,3.89 21.1,3 20,3Z" />
+            </svg>
+          )}
+          <div>
+            <div>Espresso</div>
+            {done(3) && <div className="ty-drop text-sm text-[#5f5f5f]">45 baht</div>}
+          </div>
+        </div>
+        {done(6) && <hr className="m-0 border-0 border-t border-[#d0d0d0]" />}
+        {done(7) && <div className="ty-drop flex min-h-12 items-center px-4">Green tea</div>}
+      </div>
+    ),
+  },
+  vtf6: { from: 3, Show: Options },
+  vtf7: { from: 0, Show: Confirm },
+  vtf8: {
+    from: 0,
+    Show: ({ done }) => (
+      <div className="flex w-full max-w-[300px] flex-col items-start gap-3">
+        <div className="ty-drop flex w-full items-center gap-3 rounded-[4px] bg-[#2E7D32] p-4 text-lg text-white">
+          <span aria-hidden="true">✓</span> Saved
+        </div>
+        {done(3) && (
+          <div
+            className="ty-drop flex w-full items-center gap-3 rounded-[4px] p-4 text-lg transition-colors duration-300"
+            style={done(4) ? { background: "#F6E0E3", color: "#B00020" } : { background: "#B00020", color: "#fff" }}
+          >
+            <b aria-hidden="true">!</b> No internet
+          </div>
+        )}
+        {done(6) && <span className="ty-drop rounded-full bg-[#DDEFDE] px-3 py-1 text-sm text-[#1B5E20]">Open</span>}
+      </div>
+    ),
+  },
+  vtf9: {
+    from: 1,
+    Show: ({ done }) => (
+      <div className={`${VSHEET} overflow-hidden`}>
+        <div className="flex h-14 items-center justify-between bg-[#1867C0] px-4 text-lg text-white">
+          Mali Cafe
+          {done(2) && (
+            <svg className="ty-drop" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M17,18C15.89,18 15,18.89 15,20A2,2 0 0,0 17,22A2,2 0 0,0 19,20C19,18.89 18.1,18 17,18M1,2V4H3L6.6,11.59L5.24,14.04C5.09,14.32 5,14.65 5,15A2,2 0 0,0 7,17H19V15H7.42A0.25,0.25 0 0,1 7.17,14.75C7.17,14.7 7.18,14.66 7.2,14.63L8.1,13H15.55C16.3,13 16.96,12.58 17.3,11.97L20.88,5.5C20.95,5.34 21,5.17 21,5A1,1 0 0,0 20,4H5.21L4.27,2M7,18C5.89,18 5,18.89 5,20A2,2 0 0,0 7,22A2,2 0 0,0 9,20C9,18.89 8.1,18 7,18Z" />
+            </svg>
+          )}
+        </div>
+        <div className="flex min-h-[150px]">
+          {done(4) && <div className="ty-drop w-24 border-r border-[#e0e0e0] p-3">{done(5) && <span className="ty-drop">Menu</span>}</div>}
+          {done(7) && <div className="ty-drop p-3">Hello</div>}
+        </div>
+      </div>
+    ),
+  },
+  vtf10: { from: 2, Show: DataTable },
 };
 
 /** What the typed code does so far: traced values for JavaScript, the rendered page for Vue and Vuetify. */

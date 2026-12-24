@@ -4,7 +4,7 @@
 
 ## ฟีเจอร์
 
-- **บทเรียนพร้อมฝึก** หมวด JavaScript, Vue 3, Vuetify 3 รวม 12 บท บทละ 3 ระดับ: พิมพ์ตามเงา เติมคำที่หาย เขียนจากความจำ พร้อมผลลัพธ์ที่ประกอบขึ้นทีละบรรทัด คำอธิบายบรรทัด และคำที่พลาดบ่อย
+- **บทเรียนพร้อมฝึก** หมวด JavaScript, Vue 3, Vuetify 3 รวม 30 บท บทละ 3 ระดับ: พิมพ์ตามเงา เติมคำที่หาย เขียนจากความจำ พร้อมผลลัพธ์ที่ประกอบขึ้นทีละบรรทัด คำอธิบายบรรทัด และคำที่พลาดบ่อย
 - **พิมพ์สนุกขึ้น** แอนิเมชันตัวอักษรและไฮไลต์คำสำคัญ แป้นพิมพ์บนจอที่บอกปุ่มถัดไปและนิ้วที่ใช้ เสียงพิมพ์ (เปิดเองได้)
 - **คลังโค้ด** ค้นหา/กรองตามภาษา ปักหมุดรายการโปรด แถบระดับความจำ
 - **เพิ่มโค้ด** วางโค้ดหรือลากไฟล์ (ไม่เกิน 200 KB) เดาภาษาจากนามสกุลไฟล์ โน้ต Markdown + โน้ตผูกบรรทัด (`#3-5 ข้อความ`)
@@ -43,7 +43,7 @@ npm run build
 - `src/app` หน้าเว็บ (Next.js App Router)
 - `src/components` UI: `PracticeView` (ฝึกพิมพ์), `SnippetForm`, `LanguageSummary`, `CodeEditor`
 - `src/components/lessons` หน้าแรก หน้าหมวด และหน้าฝึกของบทเรียน
-- `src/lib/lessons` เนื้อหา 12 บท (`content.ts`) และเอนจินพิมพ์ (pure functions + tests)
+- `src/lib/lessons` เนื้อหา 30 บท (`content.ts`) และเอนจินพิมพ์ (pure functions + tests)
 - `src/lib/typing.ts` เอนจินพิมพ์ทับเงา (pure functions + tests)
 - `src/lib/editor` ส่วนขยาย CodeMirror: ภาษา, auto rename tag, completions (Vue/Vuetify/mdi)
 - `src/lib/repo` ที่เก็บข้อมูล: `firestore.ts` (เมื่อล็อกอิน) และ `local.ts` (localStorage)

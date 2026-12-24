@@ -9,6 +9,15 @@ import { useRun } from "./useRun";
 
 const FILLED_AT = '<v-btn color="primary">'.length;
 
+const SHOWN = 4;
+
+/** A few lessons starting at the first one not finished, so the list stays short. */
+function upNext(ids: string[], passed: Record<string, number>): string[] {
+  const first = ids.findIndex((id) => (passed[id] ?? 0) < 3);
+  const start = Math.min(first < 0 ? 0 : first, ids.length - SHOWN);
+  return ids.slice(start, start + SHOWN);
+}
+
 /** The button the warm-up line describes, taking shape as it is typed. */
 function WarmupButton({ col, finished }: { col: number; finished: boolean }) {
   if (col < "<v-btn".length && !finished) return null;
@@ -90,7 +99,7 @@ export function HomeView() {
                 <h2 className="m-0 text-2xl font-semibold">{l.name}</h2>
               </div>
               <p className="mb-2.5 mt-1 text-[15px] text-mute">{l.blurb}</p>
-              {l.lessons.map((id) => (
+              {upNext(l.lessons, settings.lessons).map((id) => (
                 <Link
                   key={id}
                   href={`/learn/${lang}/${id}`}
@@ -104,7 +113,7 @@ export function HomeView() {
                 href={`/learn/${lang}`}
                 className="mt-4 inline-flex h-11 items-center self-start rounded-[2px] border border-line bg-panel px-4 text-[15px] font-medium no-underline hover:border-ink"
               >
-                ดูหมวด {l.name}
+                ดูครบ {l.lessons.length} บท
               </Link>
             </div>
           );
