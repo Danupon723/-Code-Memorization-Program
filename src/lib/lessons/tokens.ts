@@ -17,7 +17,9 @@ export interface Line {
   words: Word[];
 }
 
-const KEYWORDS = new Set(["const", "let", "return", "async", "await", "function", "import", "from"]);
+const KEYWORDS = new Set(
+  "const let return async await function import from if else for of try catch finally".split(" "),
+);
 const cache = new Map<string, Line[]>();
 
 /** Splits a lesson into coloured words. Covers just the syntax the lessons use. */
