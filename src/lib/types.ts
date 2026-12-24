@@ -79,4 +79,8 @@ export interface Session {
 export interface Settings {
   stopOnError: boolean;
   practiceHelpers: boolean;
+  showKeyboard: boolean;
+  typingSound: boolean;
+  /** levels passed per guided lesson, see lib/lessons/progress */
+  lessons: Record<string, number>;
 }

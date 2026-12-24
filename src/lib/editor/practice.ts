@@ -65,6 +65,9 @@ export function cleanBeforeCursor(doc: Text, head: number, lines: string[]): boo
   return cur.text.slice(0, col) === want.slice(0, col);
 }
 
+/** Marks a refused wrong key (stop on error). */
+export const rejectedEffect = StateEffect.define<null>();
+
 // ---------- ghost text ----------
 
 /**
@@ -105,16 +108,25 @@ export function ghostSegments(
 }
 
 class GhostWidget extends WidgetType {
-  constructor(readonly text: string) {
+  constructor(
+    readonly text: string,
+    /** set when a wrong key was just refused here; counts up to restart the shake */
+    readonly refused: number,
+  ) {
     super();
   }
   eq(other: GhostWidget) {
-    return other.text === this.text;
+    return other.text === this.text && other.refused === this.refused;
   }
   toDOM() {
     const s = document.createElement("span");
     s.className = "cm-ghost";
-    s.textContent = this.text;
+    if (this.refused) {
+      const wrong = document.createElement("span");
+      wrong.className = "ty-wrong-0";
+      wrong.textContent = this.text.slice(0, 1);
+      s.append(wrong, this.text.slice(1));
+    } else s.textContent = this.text;
     return s;
   }
   ignoreEvent() {
@@ -150,7 +162,7 @@ class GhostBlockWidget extends WidgetType {
 
 const badMark = Decoration.mark({ class: "cm-bad" });
 
-function buildDecorations(state: EditorState, lines: string[]): DecorationSet {
+function buildDecorations(state: EditorState, lines: string[], refused = 0): DecorationSet {
   const b = new RangeSetBuilder<Decoration>();
   const doc = state.doc;
   const head = state.selection.main.head;
@@ -191,7 +203,7 @@ function buildDecorations(state: EditorState, lines: string[]): DecorationSet {
     }));
     for (const g of ghosts) {
       const at = line.from + g.at;
-      items.push({ from: at, to: at, deco: Decoration.widget({ widget: new GhostWidget(g.text), side: 1 }) });
+      items.push({ from: at, to: at, deco: Decoration.widget({ widget: new GhostWidget(g.text, at === head ? refused : 0), side: 1 }) });
     }
     items.sort((x, y) => x.from - y.from || x.to - y.to);
     for (const it of items) b.add(it.from, it.to, it.deco);
@@ -211,13 +223,39 @@ function buildDecorations(state: EditorState, lines: string[]): DecorationSet {
 }
 
 function ghostField(lines: string[]) {
+  let refused = 0;
   // a StateField (not a ViewPlugin) because the remaining lines are a block widget
   return StateField.define<DecorationSet>({
     create: (state) => buildDecorations(state, lines),
-    update: (deco, tr) => (tr.docChanged || tr.selection ? buildDecorations(tr.state, lines) : deco),
+    update(deco, tr) {
+      if (tr.effects.some((e) => e.is(rejectedEffect))) return buildDecorations(tr.state, lines, ++refused);
+      return tr.docChanged || tr.selection ? buildDecorations(tr.state, lines) : deco;
+    },
     provide: (f) => EditorView.decorations.from(f),
   });
 }
+
+// ---------- ink effect on what was just typed ----------
+
+// Two marks used in turn, so that the browser restarts the animation. The class
+// only animates colours: CodeMirror measures the caret position from this text.
+const inkMarks = [0, 1].map((n) => Decoration.mark({ class: `cm-ink cm-ink-${n}` }));
+
+const inkField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    if (!tr.docChanged) return deco;
+    if (!tr.isUserEvent("input")) return Decoration.none;
+    const b = new RangeSetBuilder<Decoration>();
+    const doc = tr.newDoc;
+    tr.changes.iterChangedRanges((_fromA, _toA, from, to) => {
+      // a mark cannot be animated across a line break
+      if (to > from && to - from < 40 && !doc.sliceString(from, to).includes("\n")) b.add(from, to, inkMarks[from % 2]);
+    });
+    return b.finish();
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
 
 // ---------- Enter: match the target's indentation ----------
 
@@ -404,8 +442,6 @@ export function targetWordsSource(target: string): CompletionSource {
 
 // ---------- stop on error ----------
 
-export const rejectedEffect = StateEffect.define<null>();
-
 function blocksTyping(tr: Transaction, lines: string[]) {
   if (!tr.docChanged) return false;
   if (!(tr.isUserEvent("input") || tr.isUserEvent("delete"))) return false;
@@ -415,9 +451,24 @@ function blocksTyping(tr: Transaction, lines: string[]) {
   return !cleanBeforeCursor(tr.state.doc, tr.state.selection.main.head, lines);
 }
 
+export interface PracticeEdit {
+  error: boolean;
+  keystroke: boolean;
+  /** the character that was typed ("\n" for Enter) */
+  key: string;
+}
+
+function typedKey(tr: Transaction): string {
+  let key = "";
+  tr.changes.iterChanges((_fromA, _toA, _fromB, _toB, inserted) => {
+    key ||= inserted.sliceString(0, 1);
+  });
+  return key;
+}
+
 export interface PracticeHooks {
   /** called for every user edit */
-  onEdit: (info: { error: boolean; keystroke: boolean }) => void;
+  onEdit: (info: PracticeEdit) => void;
 }
 
 /**
@@ -432,6 +483,7 @@ export function practiceExtensions(
   const lines = targetLines(target);
   return [
     ghostField(lines),
+    inkField,
     Prec.highest(keymap.of([{ key: "Enter", run: enterMatchingTarget(lines) }])),
     Prec.highest(overtypeHandler(target)),
     // no paste / drop: practice means typing
@@ -439,7 +491,7 @@ export function practiceExtensions(
       if (draftingEnter) return tr;
       if (tr.isUserEvent("input.paste") || tr.isUserEvent("input.drop")) return [];
       if (opts.stopOnError && blocksTyping(tr, lines)) {
-        hooks.onEdit({ error: true, keystroke: true });
+        hooks.onEdit({ error: true, keystroke: true, key: typedKey(tr) });
         return { effects: rejectedEffect.of(null) };
       }
       return tr;
@@ -449,16 +501,16 @@ export function practiceExtensions(
         if (!tr.docChanged || !tr.isUserEvent("input")) continue;
         const was = cleanBeforeCursor(tr.startState.doc, tr.startState.selection.main.head, lines);
         const now = cleanBeforeCursor(tr.state.doc, tr.state.selection.main.head, lines);
-        hooks.onEdit({ error: was && !now, keystroke: true });
+        hooks.onEdit({ error: was && !now, keystroke: true, key: typedKey(tr) });
       }
     }),
     EditorView.theme({
-      ".cm-ghost": { color: "var(--ghost)", opacity: "0.75", pointerEvents: "none" },
-      ".cm-ghost-block": { color: "var(--ghost)", opacity: "0.75", pointerEvents: "none", whiteSpace: "pre" },
+      ".cm-ghost": { color: "var(--code-muted)", pointerEvents: "none" },
+      ".cm-ghost-block": { color: "var(--code-muted)", pointerEvents: "none", whiteSpace: "pre" },
       ".cm-ghost-line": { padding: "0 2px 0 6px" },
       ".cm-bad": {
-        backgroundColor: "color-mix(in srgb, var(--bad) 35%, transparent)",
-        borderBottom: "2px solid var(--bad)",
+        backgroundColor: "color-mix(in srgb, var(--code-bad) 35%, transparent)",
+        borderBottom: "2px solid var(--code-bad)",
         borderRadius: "2px",
       },
     }),

@@ -6,17 +6,17 @@ export function LangDot({ lang, size = 10 }: { lang: string; size?: number }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-block shrink-0 rounded-full"
-      style={{ width: size, height: size, background: c, boxShadow: `0 0 10px ${c}` }}
+      className="inline-block shrink-0 rounded-full border border-ink/40"
+      style={{ width: size, height: size, background: c }}
     />
   );
 }
 
 export function ProgressBar({ value, delay = 0 }: { value: number; delay?: number }) {
   return (
-    <div className="h-1.5 overflow-hidden rounded-full bg-chip">
+    <div className="h-1.5 overflow-hidden rounded-[2px] bg-line">
       <div
-        className="h-full origin-left rounded-full bg-gradient-to-r from-acc to-acc2"
+        className="h-full origin-left bg-acc"
         style={{
           width: `${Math.max(0, Math.min(100, value))}%`,
           animation: `cm-grow 1.1s cubic-bezier(.2,.8,.2,1) ${delay}ms both`,
@@ -40,8 +40,8 @@ export function Pill({
     <button
       onClick={onClick}
       aria-pressed={on}
-      className={`flex h-9 items-center gap-2 rounded-full border border-line px-4 text-sm font-medium transition ${
-        on ? "border-acc bg-acc text-onacc" : "bg-chip text-ink hover:border-acc"
+      className={`flex h-9 items-center gap-2 rounded-[2px] border px-4 text-sm font-medium transition ${
+        on ? "border-ink bg-acc text-onacc" : "border-line bg-panel text-ink hover:border-ink"
       }`}
     >
       {children}
@@ -64,11 +64,11 @@ export function Switch({
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors ${on ? "bg-acc" : "bg-ghost"}`}
+      className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors border border-ink ${on ? "bg-acc" : "bg-line"}`}
     >
       <span
-        className="absolute top-[3px] h-4 w-4 rounded-full bg-white transition-[left]"
-        style={{ left: on ? 19 : 3 }}
+        className={`absolute top-[2px] h-4 w-4 rounded-full transition-[left] ${on ? "bg-onacc" : "bg-ink"}`}
+        style={{ left: on ? 18 : 2 }}
       />
     </button>
   );

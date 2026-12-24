@@ -33,14 +33,14 @@ export function SignInScreen() {
     <motion.section
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mx-auto mt-10 max-w-md rounded-2xl border border-line bg-panel p-8 text-center"
+      className="mx-auto mt-10 max-w-md rounded-[6px] border border-line bg-panel p-8 text-center"
     >
       <h1 className="mb-2 text-[28px] font-bold leading-tight">เข้าสู่ระบบ CodeMemo</h1>
       <p className="mb-6 text-mute">เข้าสู่ระบบเพื่อเก็บโค้ดและผลการฝึกไว้ในบัญชี ใช้ได้ทุกเครื่อง</p>
       <button
         onClick={google}
         disabled={busy}
-        className="flex h-12 w-full items-center justify-center gap-3 rounded-[10px] border border-line bg-bg font-semibold text-ink hover:border-acc disabled:opacity-60"
+        className="flex h-12 w-full items-center justify-center gap-3 rounded-[2px] border border-line bg-bg font-semibold text-ink hover:border-ink disabled:opacity-60"
       >
         <IconGoogle size={20} />
         {busy ? "กำลังเข้าสู่ระบบ…" : "เข้าสู่ระบบด้วย Google"}

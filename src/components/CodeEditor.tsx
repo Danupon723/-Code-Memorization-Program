@@ -58,7 +58,7 @@ export function CodeEditor({
         closeBracketsKeymap: false,
         syntaxHighlighting: false,
       }}
-      className="overflow-hidden rounded-[12px] border border-line focus-within:border-acc"
+      className="overflow-hidden rounded-[6px] border border-line focus-within:border-ink"
     />
   );
 }

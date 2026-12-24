@@ -8,9 +8,11 @@ import { HELPER_INFO, LANGUAGES, langMeta } from "@/lib/languages";
 import { resolveHelpers } from "@/lib/helpers";
 import { rangeLabel } from "@/lib/notes";
 import { nextMastery, normalizeCode } from "@/lib/typing";
-import { commonPrefix, normalizeTyped } from "@/lib/editor/practice";
+import { commonPrefix, normalizeTyped, type PracticeEdit } from "@/lib/editor/practice";
+import { playKey } from "@/lib/sound";
 import type { Snippet } from "@/lib/types";
 import { useData } from "./DataProvider";
+import { KeyboardGuide, NextKeyHint } from "./lessons/KeyboardGuide";
 import { Markdown } from "./Markdown";
 import { IconBack, IconEdit, IconNote, IconStar } from "./icons";
 import { LangDot, Switch } from "./ui";
@@ -21,7 +23,7 @@ const PracticeEditor = dynamic(() => import("./PracticeEditor").then((m) => m.Pr
   loading: () => <div className="h-[420px]" />,
 });
 
-const CONFETTI = ["#3ee6a8", "#a78bfa", "#f5c518", "#38bdf8", "#f472b6"];
+const CONFETTI = ["#f4d547", "#b5d99c", "#eaa57d", "#9cc4ee", "#d8b4ea"];
 
 function fmtTime(sec: number) {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
@@ -29,20 +31,26 @@ function fmtTime(sec: number) {
 
 interface Run {
   doc: string;
+  head: number;
   line: number;
   keystrokes: number;
   errors: number;
   combo: number;
+  lastKey: string;
+  lastWrong: boolean;
   startedAt: number | null;
   finishedAt: number | null;
 }
 
 const freshRun = (): Run => ({
   doc: "",
+  head: 0,
   line: 0,
   keystrokes: 0,
   errors: 0,
   combo: 0,
+  lastKey: "",
+  lastWrong: false,
   startedAt: null,
   finishedAt: null,
 });
@@ -114,8 +122,15 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
     setAttempt((a) => a + 1);
   }, []);
 
-  const onEdit = useCallback((info: { error: boolean; keystroke: boolean }) => {
+  // read through a ref: a new onEdit would rebuild the editor's extensions
+  const sound = useRef({ on: false, combo: 0 });
+  useEffect(() => {
+    sound.current = { on: settings.typingSound, combo: run.combo };
+  }, [settings.typingSound, run.combo]);
+
+  const onEdit = useCallback((info: PracticeEdit) => {
     const t = Date.now();
+    if (sound.current.on) playKey(!info.error, sound.current.combo);
     setNow(t);
     setRun((r) =>
       r.finishedAt
@@ -126,6 +141,8 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
             keystrokes: r.keystrokes + (info.keystroke ? 1 : 0),
             errors: r.errors + (info.error ? 1 : 0),
             combo: info.error ? 0 : r.combo + 1,
+            lastKey: info.key,
+            lastWrong: info.error,
           },
     );
   }, []);
@@ -136,7 +153,7 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
       setRun((r) => {
         if (r.finishedAt) return r;
         const finished = normalizeTyped(c.doc) === finalTarget;
-        return { ...r, doc: c.doc, line: c.line, finishedAt: finished ? Date.now() : null };
+        return { ...r, doc: c.doc, head: c.head, line: c.line, finishedAt: finished ? Date.now() : null };
       });
     },
     [finalTarget],
@@ -154,13 +171,13 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
   const notes = snippet.lineNotes;
   const meta = langMeta(snippet.language);
   const helperOn = resolveHelpers(snippet.language, languages[snippet.language]?.helpers);
-  const accent = s.accuracy >= 95 ? 3 : s.accuracy >= 85 ? 2 : 1;
+  const want = target[Math.min(run.head, commonPrefix(run.doc, target))] ?? "";
   const comboMilestone = run.combo >= 50 ? 50 : run.combo >= 25 ? 25 : run.combo >= 10 ? 10 : 0;
 
   return (
     <motion.section initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Link href="/" aria-label="กลับไปคลังโค้ด" className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-panel text-ink">
+        <Link href="/library" aria-label="กลับไปคลังโค้ด" className="grid h-11 w-11 place-items-center rounded-[2px] border border-line bg-panel text-ink">
           <IconBack />
         </Link>
         <div className="min-w-0 flex-1">
@@ -178,13 +195,13 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
           onClick={() => repo?.updateSnippet(snippet.id, { favorite: !snippet.favorite })}
           aria-pressed={snippet.favorite}
           aria-label={snippet.favorite ? "เอาออกจากรายการโปรด" : "ปักหมุดเป็นรายการโปรด"}
-          className={`grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-panel ${snippet.favorite ? "text-[#f5c518]" : "text-mute"}`}
+          className={`grid h-11 w-11 place-items-center rounded-[2px] border border-line bg-panel ${snippet.favorite ? "text-accent" : "text-mute"}`}
         >
           <IconStar filled={snippet.favorite} />
         </button>
         <Link
           href={`/snippets/${snippet.id}/edit`}
-          className="flex h-11 items-center gap-1.5 rounded-[10px] border border-line bg-panel px-3 text-sm text-ink no-underline"
+          className="flex h-11 items-center gap-1.5 rounded-[2px] border border-line bg-panel px-3 text-sm text-ink no-underline"
         >
           <IconEdit size={16} /> แก้ไข
         </Link>
@@ -192,12 +209,12 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
 
       <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { k: "WPM", v: String(s.wpm), c: "text-acc" },
+          { k: "WPM", v: String(s.wpm), c: "text-accent" },
           { k: "ความแม่นยำ", v: `${s.accuracy}%`, c: "" },
           { k: "เวลา", v: fmtTime(s.seconds), c: "" },
-          { k: "คอมโบ", v: `x${run.combo}`, c: "text-acc2" },
+          { k: "คอมโบ", v: `x${run.combo}`, c: "text-accent" },
         ].map((x) => (
-          <div key={x.k} className="relative rounded-[12px] border border-line bg-panel px-4 py-3">
+          <div key={x.k} className="relative rounded-[6px] border border-line bg-panel px-4 py-3">
             <div className="text-[13px] text-mute">{x.k}</div>
             <div className={`font-mono text-[26px] font-semibold ${x.c}`}>{x.v}</div>
             {x.k === "คอมโบ" && (
@@ -208,7 +225,7 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
                     initial={{ scale: 0.5, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="absolute right-3 top-3 rounded-full bg-acc2 px-2 py-0.5 text-xs font-semibold text-white"
+                    className="absolute right-3 top-3 rounded-[2px] bg-acc px-2 py-0.5 text-xs font-semibold text-onacc"
                   >
                     {comboMilestone}+
                   </motion.span>
@@ -218,152 +235,165 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
           </div>
         ))}
       </div>
-      <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-chip">
+      <div className="mb-5 h-1.5 overflow-hidden rounded-[2px] bg-line">
         <div
-          className="h-full bg-gradient-to-r from-acc to-acc2 transition-[width] duration-200"
+          className="h-full bg-acc transition-[width] duration-200"
           style={{ width: `${Math.round(s.progress * 100)}%` }}
         />
       </div>
 
       <div className="flex flex-wrap items-start gap-5">
-        <div
-          className={`relative min-w-0 flex-[999_1_560px] overflow-hidden rounded-[14px] border bg-panel transition ${
-            focused ? "border-acc shadow-[0_0_0_4px_color-mix(in_srgb,var(--acc)_18%,transparent)]" : "border-line"
-          }`}
-        >
-          <div className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-[13px] text-mute">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#f0506e]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#f5c518]" />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#3ee6a8]" />
-            <span className="ml-2 truncate">
-              {settings.practiceHelpers
-                ? "พิมพ์ทับโค้ดเงาได้เลย · มีคำแนะนำขึ้นให้ กด Enter/Tab เพื่อเลือก · Esc เริ่มใหม่"
-                : "พิมพ์ทับโค้ดเงา · ปิดตัวช่วยอยู่ · Esc เริ่มใหม่"}
-            </span>
-            <button onClick={restart} className="relative z-[2] ml-auto h-8 shrink-0 rounded-lg border border-line px-3 text-ink">
-              เริ่มใหม่
-            </button>
-          </div>
-          <div className="py-2 font-mono">
-            <PracticeEditor
-              key={`${attempt}-${settings.stopOnError}-${settings.practiceHelpers}`}
-              target={target}
-              lang={snippet.language}
-              helperSettings={languages[snippet.language]?.helpers}
-              stopOnError={settings.stopOnError}
-              helpers={settings.practiceHelpers}
-              onEdit={onEdit}
-              onChange={onChange}
-              onFocusChange={setFocused}
-            />
-          </div>
-          <div className="flex min-h-12 flex-wrap items-center gap-2.5 border-t border-line px-4 py-2 text-[13px] text-mute">
-            <span>
-              {settings.practiceHelpers
-                ? "ตัวช่วยเหมือน VS Code: เติมคำอัตโนมัติ ปิดวงเล็บ/แท็กให้ Emmet และ Ctrl+/ คอมเมนต์ ตัวช่วยที่ตรงกับโค้ดเงานับว่าถูก"
-                : "ปิดตัวช่วยอยู่: ฝึกจำแบบพิมพ์เองทุกตัว"}
-            </span>
-            <div className="ml-auto flex flex-wrap items-center gap-4">
-              <label className="relative z-[2] flex items-center gap-2 text-ink">
-                <Switch
-                  on={settings.stopOnError}
-                  onChange={(v) => {
-                    void repo?.saveSettings({ stopOnError: v });
-                    restart();
-                  }}
-                  label="หยุดเมื่อพิมพ์ผิด"
-                />
-                หยุดเมื่อพิมพ์ผิด
-              </label>
-              <label className="relative z-[2] flex items-center gap-2 text-ink">
-                <Switch
-                  on={settings.practiceHelpers}
-                  onChange={(v) => {
-                    void repo?.saveSettings({ practiceHelpers: v });
-                    restart();
-                  }}
-                  label="ตัวช่วยพิมพ์"
-                />
-                ตัวช่วยพิมพ์
-              </label>
+        <div className="min-w-0 flex-[999_1_560px]">
+          <div
+            className={`relative overflow-hidden rounded-[6px] border bg-panel transition ${
+              focused ? "border-ink outline-[3px] outline-acc" : "border-line"
+            }`}
+          >
+            <div className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-[13px] text-mute">
+              <span className="truncate">
+                {settings.practiceHelpers
+                  ? "พิมพ์ทับโค้ดเงาได้เลย · มีคำแนะนำขึ้นให้ กด Enter/Tab เพื่อเลือก · Esc เริ่มใหม่"
+                  : "พิมพ์ทับโค้ดเงา · ปิดตัวช่วยอยู่ · Esc เริ่มใหม่"}
+              </span>
+              <button onClick={restart} className="relative z-[2] ml-auto h-8 shrink-0 rounded-[2px] border border-line px-3 text-ink">
+                เริ่มใหม่
+              </button>
             </div>
-          </div>
-
-          <AnimatePresence>
-            {done && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                role="dialog"
-                aria-modal="true"
-                aria-label="ผลการฝึก"
-                className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-[color-mix(in_srgb,var(--bg)_78%,transparent)] backdrop-blur-[2px]"
-              >
-                {Array.from({ length: 28 }, (_, i) => (
-                  <span
-                    key={i}
-                    className="conf"
-                    style={{
-                      left: `${(i * 37) % 100}%`,
-                      background: CONFETTI[i % CONFETTI.length],
-                      animationDelay: `${((i % 9) * 0.07).toFixed(2)}s`,
+            <div className="bg-code py-2 font-mono">
+              <PracticeEditor
+                key={`${attempt}-${settings.stopOnError}-${settings.practiceHelpers}`}
+                target={target}
+                lang={snippet.language}
+                helperSettings={languages[snippet.language]?.helpers}
+                stopOnError={settings.stopOnError}
+                helpers={settings.practiceHelpers}
+                onEdit={onEdit}
+                onChange={onChange}
+                onFocusChange={setFocused}
+              />
+            </div>
+            <div className="flex min-h-12 flex-wrap items-center gap-2.5 border-t border-line px-4 py-2 text-[13px] text-mute">
+              <span>
+                {settings.practiceHelpers
+                  ? "ตัวช่วยเหมือน VS Code: เติมคำอัตโนมัติ ปิดวงเล็บ/แท็กให้ Emmet และ Ctrl+/ คอมเมนต์ ตัวช่วยที่ตรงกับโค้ดเงานับว่าถูก"
+                  : "ปิดตัวช่วยอยู่: ฝึกจำแบบพิมพ์เองทุกตัว"}
+              </span>
+              <div className="ml-auto flex flex-wrap items-center gap-4">
+                <label className="relative z-[2] flex items-center gap-2 text-ink">
+                  <Switch
+                    on={settings.stopOnError}
+                    onChange={(v) => {
+                      void repo?.saveSettings({ stopOnError: v });
+                      restart();
                     }}
+                    label="หยุดเมื่อพิมพ์ผิด"
                   />
-                ))}
+                  หยุดเมื่อพิมพ์ผิด
+                </label>
+                <label className="relative z-[2] flex items-center gap-2 text-ink">
+                  <Switch
+                    on={settings.practiceHelpers}
+                    onChange={(v) => {
+                      void repo?.saveSettings({ practiceHelpers: v });
+                      restart();
+                    }}
+                    label="ตัวช่วยพิมพ์"
+                  />
+                  ตัวช่วยพิมพ์
+                </label>
+                <label className="relative z-[2] flex items-center gap-2 text-ink max-[760px]:hidden">
+                  <Switch on={settings.showKeyboard} onChange={(v) => void repo?.saveSettings({ showKeyboard: v })} label="แป้นบนจอ" />
+                  แป้นบนจอ
+                </label>
+                <label className="relative z-[2] flex items-center gap-2 text-ink">
+                  <Switch on={settings.typingSound} onChange={(v) => void repo?.saveSettings({ typingSound: v })} label="เสียงพิมพ์" />
+                  เสียงพิมพ์
+                </label>
+              </div>
+            </div>
+
+            <AnimatePresence>
+              {done && (
                 <motion.div
-                  initial={{ scale: 0.85, opacity: 0 }}
-                  animate={{ scale: [0.85, 1.04, 1], opacity: 1 }}
-                  transition={{ duration: 0.5 }}
-                  className="w-[min(420px,90%)] rounded-[18px] border border-acc bg-panel p-7 text-center shadow-[0_20px_60px_-20px_var(--acc)]"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="ผลการฝึก"
+                  className="fixed inset-0 z-50 grid place-items-center overflow-hidden bg-[color-mix(in_srgb,var(--bg)_78%,transparent)] backdrop-blur-[2px]"
                 >
-                  <div className="text-[30px] tracking-[6px] text-[#f5c518]" aria-label={`${accent} ดาว`}>
-                    {"★".repeat(accent)}
-                    {"☆".repeat(3 - accent)}
-                  </div>
-                  <div className="mb-4 mt-1 text-[22px] font-bold">
-                    {accent === 3 ? "ยอดเยี่ยม จำได้แม่นมาก" : accent === 2 ? "ดีมาก อีกนิดเดียว" : "จบรอบแล้ว ลองอีกครั้งนะ"}
-                  </div>
-                  <div className="mb-4 grid grid-cols-3 gap-2 font-mono">
-                    <div>
-                      <div className="text-[26px] font-semibold text-acc">{s.wpm}</div>
-                      <div className="text-xs text-mute">WPM</div>
-                    </div>
-                    <div>
-                      <div className="text-[26px] font-semibold">{s.accuracy}%</div>
-                      <div className="text-xs text-mute">แม่นยำ</div>
-                    </div>
-                    <div>
-                      <div className="text-[26px] font-semibold">{fmtTime(s.seconds)}</div>
-                      <div className="text-xs text-mute">เวลา</div>
-                    </div>
-                  </div>
-                  {result && (
-                    <p className="mb-5 text-sm text-mute">
-                      ระดับความจำ {result.before}% → <span className="font-semibold text-acc">{result.after}%</span>
-                    </p>
-                  )}
-                  <div className="flex gap-2.5">
-                    <button onClick={restart} className="h-[46px] flex-1 rounded-[10px] border border-line bg-panel text-ink">
-                      ฝึกซ้ำ
-                    </button>
-                    <Link
-                      href="/"
-                      className="grid h-[46px] flex-1 place-items-center rounded-[10px] bg-acc font-semibold text-onacc no-underline"
+                  {Array.from({ length: 28 }, (_, i) => (
+                    <span
+                      key={i}
+                      className="conf"
+                      style={{
+                        left: `${(i * 37) % 100}%`,
+                        background: CONFETTI[i % CONFETTI.length],
+                        animationDelay: `${((i % 9) * 0.07).toFixed(2)}s`,
+                      }}
+                    />
+                  ))}
+                  <motion.div
+                    initial={{ scale: 0.85, opacity: 0 }}
+                    animate={{ scale: [0.85, 1.04, 1], opacity: 1 }}
+                    transition={{ duration: 0.5 }}
+                    className="w-[min(420px,90%)] rounded-[6px] border border-ink bg-panel p-7 text-center"
+                  >
+                    <div
+                      className={`ty-stamp mb-6 mt-1 inline-block rounded-[6px] border-[3px] px-[18px] py-1 text-[26px] font-bold ${
+                        s.accuracy >= 95 ? "border-ok text-ok" : "border-accent text-accent"
+                      }`}
                     >
-                      เลือกโค้ดอื่น
-                    </Link>
-                  </div>
+                      {s.accuracy >= 95 ? "แม่นมาก" : s.accuracy >= 85 ? "ดีมาก อีกนิดเดียว" : "จบรอบแล้ว"}
+                    </div>
+                    <div className="mb-4 grid grid-cols-3 gap-2 font-mono">
+                      <div>
+                        <div className="text-[26px] font-semibold text-accent">{s.wpm}</div>
+                        <div className="text-xs text-mute">WPM</div>
+                      </div>
+                      <div>
+                        <div className="text-[26px] font-semibold">{s.accuracy}%</div>
+                        <div className="text-xs text-mute">แม่นยำ</div>
+                      </div>
+                      <div>
+                        <div className="text-[26px] font-semibold">{fmtTime(s.seconds)}</div>
+                        <div className="text-xs text-mute">เวลา</div>
+                      </div>
+                    </div>
+                    {result && (
+                      <p className="mb-5 text-sm text-mute">
+                        ระดับความจำ {result.before}% → <span className="font-semibold text-accent">{result.after}%</span>
+                      </p>
+                    )}
+                    <div className="flex gap-2.5">
+                      <button onClick={restart} className="h-[46px] flex-1 rounded-[2px] border border-line bg-panel text-ink">
+                        ฝึกซ้ำ
+                      </button>
+                      <Link
+                        href="/library"
+                        className="grid h-[46px] flex-1 place-items-center rounded-[2px] border border-ink bg-acc font-semibold text-onacc no-underline"
+                      >
+                        เลือกโค้ดอื่น
+                      </Link>
+                    </div>
+                  </motion.div>
                 </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              )}
+            </AnimatePresence>
+          </div>
+          {settings.showKeyboard && !done && (
+            <div className="mt-5 text-[15px] max-[760px]:hidden">
+              <NextKeyHint want={want} />
+              <KeyboardGuide want={want} lastKey={run.lastKey} wrong={run.lastWrong} presses={run.keystrokes} />
+            </div>
+          )}
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_280px] flex-col gap-3">
-          <div className="rounded-[14px] border border-line bg-panel p-4">
+          <div className="rounded-[6px] border border-line bg-panel p-4">
             <div className="mb-1.5 flex items-center gap-2 font-semibold">
-              <IconNote className="text-acc2" />
+              <IconNote className="text-accent" />
               โน้ตอธิบาย
             </div>
             {snippet.noteMd ? <Markdown>{snippet.noteMd}</Markdown> : <p className="text-sm text-mute">ยังไม่มีโน้ต</p>}
@@ -374,20 +404,20 @@ export function PracticeView({ snippet }: { snippet: Snippet }) {
               <motion.div
                 key={i}
                 animate={{ x: on ? -4 : 0 }}
-                className={`rounded-[12px] border px-3.5 py-3 transition-colors ${on ? "border-acc bg-chip" : "border-line bg-panel"}`}
+                className={`rounded-[6px] border px-3.5 py-3 transition-colors ${on ? "border-ink bg-chip" : "border-line bg-panel"}`}
               >
-                <div className="mb-0.5 font-mono text-xs text-acc2">{rangeLabel(n)}</div>
+                <div className="mb-0.5 font-mono text-xs text-accent">{rangeLabel(n)}</div>
                 <div className="text-sm">{n.text}</div>
               </motion.div>
             );
           })}
-          <div className="rounded-[12px] border border-line bg-panel px-3.5 py-3">
+          <div className="rounded-[6px] border border-line bg-panel px-3.5 py-3">
             <div className="mb-1.5 text-[13px] font-semibold">ตัวช่วยพิมพ์ของ {meta.label}</div>
             <div className="flex flex-wrap gap-1.5">
               {LANGUAGES[snippet.language].helpers.map((h) => (
                 <span
                   key={h}
-                  className={`rounded-full bg-chip px-2.5 py-0.5 text-xs ${helperOn[h] ? "text-acc" : "text-mute line-through"}`}
+                  className={`rounded-[2px] bg-chip px-2.5 py-0.5 text-xs ${helperOn[h] ? "text-accent" : "text-mute line-through"}`}
                 >
                   {HELPER_INFO[h].name}
                 </span>

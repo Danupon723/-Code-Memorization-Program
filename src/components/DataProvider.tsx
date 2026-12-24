@@ -32,6 +32,8 @@ interface DataValue {
   snippets: Snippet[];
   languages: Partial<Record<LangId, LanguageDoc>>;
   settings: Settings;
+  /** false until the saved settings have arrived (`settings` holds the defaults) */
+  settingsLoaded: boolean;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   continueAsGuest: () => void;
@@ -56,6 +58,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [languages, setLanguages] = useState<Partial<Record<LangId, LanguageDoc>>>({});
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loaded, setLoaded] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   // Auth
   useEffect(() => {
@@ -116,12 +119,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
       for (const l of ls) map[l.id] = l;
       setLanguages(map);
     });
-    const u3 = repo.subscribeSettings(setSettings);
+    const u3 = repo.subscribeSettings((s) => {
+      setSettings(s);
+      setSettingsLoaded(true);
+    });
     return () => {
       u1();
       u2();
       u3();
       setLoaded(false);
+      setSettingsLoaded(false);
     };
   }, [repo]);
 
@@ -134,6 +141,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       snippets,
       languages,
       settings,
+      settingsLoaded,
       async signInWithGoogle() {
         const [{ GoogleAuthProvider, signInWithPopup, signInWithRedirect }, { firebaseAuth }] =
           await Promise.all([import("firebase/auth"), import("@/lib/firebase")]);
@@ -168,7 +176,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setAuth((s) => ({ ...s, guest: true }));
       },
     }),
-    [auth, repo, loaded, snippets, languages, settings],
+    [auth, repo, loaded, snippets, languages, settings, settingsLoaded],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

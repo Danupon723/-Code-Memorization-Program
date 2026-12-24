@@ -17,7 +17,13 @@ export interface Repo {
   addSession(s: Session): Promise<void>;
 }
 
-export const DEFAULT_SETTINGS: Settings = { stopOnError: true, practiceHelpers: true };
+export const DEFAULT_SETTINGS: Settings = {
+  stopOnError: true,
+  practiceHelpers: true,
+  showKeyboard: true,
+  typingSound: false,
+  lessons: {},
+};
 
 export function newSnippet(input: SnippetInput, id: string, now: number): Snippet {
   return {

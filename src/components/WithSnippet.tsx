@@ -16,7 +16,7 @@ export function WithSnippet({ render }: { render: (s: Snippet) => ReactNode }) {
     return (
       <div className="py-16 text-center">
         <p className="mb-4 text-mute">ไม่พบโค้ดนี้ในคลัง</p>
-        <Link href="/">กลับไปคลังโค้ด</Link>
+        <Link href="/library">กลับไปคลังโค้ด</Link>
       </div>
     );
   return <>{render(s)}</>;

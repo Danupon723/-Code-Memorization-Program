@@ -36,7 +36,7 @@ export function CloudErrorToast() {
           initial={{ opacity: 0, y: 16, x: "-50%" }}
           animate={{ opacity: 1, y: 0, x: "-50%" }}
           exit={{ opacity: 0, y: 16, x: "-50%" }}
-          className="fixed bottom-4 left-1/2 z-[60] flex w-[min(520px,92vw)] items-start gap-3 rounded-[12px] border border-bad bg-panel px-4 py-3 text-sm text-ink shadow-lg"
+          className="fixed bottom-4 left-1/2 z-[60] flex w-[min(520px,92vw)] items-start gap-3 rounded-[6px] border border-bad bg-panel px-4 py-3 text-sm text-ink shadow-lg"
         >
           <span className="flex-1">{msg}</span>
           <button onClick={() => setMsg(null)} aria-label="ปิด" className="text-mute hover:text-ink">

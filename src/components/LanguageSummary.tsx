@@ -15,7 +15,7 @@ import { LangDot, MasteryRing, ProgressBar, Switch } from "./ui";
 
 const CodeEditor = dynamic(() => import("./CodeEditor").then((m) => m.CodeEditor), {
   ssr: false,
-  loading: () => <div className="h-[160px] rounded-[12px] border border-line bg-panel" />,
+  loading: () => <div className="h-[160px] rounded-[6px] border border-line bg-panel" />,
 });
 
 export function LanguageSummary({ lang }: { lang: LangId }) {
@@ -52,7 +52,7 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
   return (
     <motion.section initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <Link href="/languages" aria-label="กลับไปหน้าสรุปทุกภาษา" className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-panel text-ink">
+        <Link href="/languages" aria-label="กลับไปหน้าสรุปทุกภาษา" className="grid h-11 w-11 place-items-center rounded-[2px] border border-line bg-panel text-ink">
           <IconBack />
         </Link>
         <LangDot lang={lang} size={14} />
@@ -72,7 +72,7 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
           <div className="flex flex-wrap items-center gap-2 text-sm text-mute">
             ต่อยอดเป็น
             {children.map((c) => (
-              <Link key={c.id} href={`/languages/${c.id}`} className="flex items-center gap-1.5 rounded-full bg-chip px-3 py-1 text-ink no-underline">
+              <Link key={c.id} href={`/languages/${c.id}`} className="flex items-center gap-1.5 rounded-[2px] bg-chip px-3 py-1 text-ink no-underline">
                 <LangDot lang={c.id} size={8} />
                 {c.label}
               </Link>
@@ -82,8 +82,8 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
       </div>
 
       {/* overview */}
-      <div className="mb-6 flex flex-wrap items-center gap-6 rounded-[16px] border border-line bg-panel p-5">
-        <MasteryRing value={st.mastery} color={meta.color} />
+      <div className="mb-6 flex flex-wrap items-center gap-6 rounded-[6px] border border-line bg-panel p-5">
+        <MasteryRing value={st.mastery} />
         <div className="grid flex-1 grid-cols-2 gap-4 sm:grid-cols-4">
           {[
             { k: "ความจำเฉลี่ย", v: `${st.mastery}%` },
@@ -101,7 +101,7 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* concepts */}
-        <div className="rounded-[16px] border border-line bg-panel p-5">
+        <div className="rounded-[6px] border border-line bg-panel p-5">
           <div className="mb-1 flex items-center justify-between">
             <h2 className="m-0 text-lg font-semibold">เช็กลิสต์แนวคิดหลัก</h2>
             <span className="text-sm text-mute">{st.conceptPct}%</span>
@@ -118,7 +118,7 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
                   initial={{ opacity: 0, x: -8 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, height: 0 }}
-                  className={`group flex items-center gap-3 rounded-[10px] border px-3 py-2 ${c.done ? "border-acc bg-chip" : "border-line"}`}
+                  className={`group flex items-center gap-3 rounded-[2px] border px-3 py-2 ${c.done ? "border-ink bg-chip" : "border-line"}`}
                 >
                   <button
                     role="checkbox"
@@ -127,7 +127,7 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
                     className="flex flex-1 items-center gap-3 text-left text-ink"
                   >
                     <span
-                      className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border ${c.done ? "border-acc bg-acc text-onacc" : "border-ghost"}`}
+                      className={`grid h-5 w-5 shrink-0 place-items-center rounded-[2px] border ${c.done ? "border-ink bg-acc text-onacc" : "border-ghost"}`}
                     >
                       {c.done && <IconCheck size={13} />}
                     </span>
@@ -136,7 +136,7 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
                   <button
                     onClick={() => removeConcept(i)}
                     aria-label={`ลบหัวข้อ ${c.name}`}
-                    className="grid h-8 w-8 place-items-center rounded-md text-mute opacity-60 hover:text-bad group-hover:opacity-100"
+                    className="grid h-8 w-8 place-items-center rounded-[2px] text-mute opacity-60 hover:text-bad group-hover:opacity-100"
                   >
                     <IconX size={14} />
                   </button>
@@ -159,22 +159,22 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
               value={newConcept}
               onChange={(e) => setNewConcept(e.target.value)}
               placeholder="เพิ่มหัวข้อที่อยากเข้าใจ"
-              className="h-10 min-w-0 flex-1 rounded-[10px] border border-line bg-bg px-3 text-ink outline-none focus:border-acc placeholder:text-ghost"
+              className="h-10 min-w-0 flex-1 rounded-[2px] border border-line bg-bg px-3 text-ink outline-none focus:border-ink placeholder:text-ghost"
             />
-            <button className="h-10 rounded-[10px] border border-line px-4 text-sm text-ink hover:border-acc">เพิ่ม</button>
+            <button className="h-10 rounded-[2px] border border-line px-4 text-sm text-ink hover:border-ink">เพิ่ม</button>
           </form>
         </div>
 
         {/* my summary */}
-        <div className="flex flex-col rounded-[16px] border border-line bg-panel p-5">
+        <div className="flex flex-col rounded-[6px] border border-line bg-panel p-5">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="m-0 text-lg font-semibold">สรุปของฉัน</h2>
             {editing ? (
               <div className="flex gap-2">
-                <button onClick={() => setEditing(false)} className="h-9 rounded-lg px-3 text-sm text-mute">
+                <button onClick={() => setEditing(false)} className="h-9 rounded-[2px] px-3 text-sm text-mute">
                   ยกเลิก
                 </button>
-                <button onClick={saveSummary} className="h-9 rounded-lg bg-acc px-4 text-sm font-semibold text-onacc">
+                <button onClick={saveSummary} className="h-9 rounded-[2px] bg-acc px-4 text-sm font-semibold text-onacc">
                   บันทึก
                 </button>
               </div>
@@ -184,7 +184,7 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
                   setDraft(doc?.summaryMd ?? "");
                   setEditing(true);
                 }}
-                className="h-9 rounded-lg border border-line px-3 text-sm text-ink hover:border-acc"
+                className="h-9 rounded-[2px] border border-line px-3 text-sm text-ink hover:border-ink"
               >
                 แก้ไข
               </button>
@@ -197,7 +197,7 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
               rows={12}
               aria-label={`สรุป ${meta.label}`}
               placeholder={`เขียนสรุป ${meta.label} ด้วยคำของคุณเอง เช่น จุดที่ชอบลืม หรือ cheat sheet สั้นๆ (รองรับ Markdown)`}
-              className="flex-1 rounded-[10px] border border-line bg-bg p-3 font-mono text-sm text-ink outline-none focus:border-acc placeholder:text-ghost"
+              className="flex-1 rounded-[2px] border border-line bg-bg p-3 font-mono text-sm text-ink outline-none focus:border-ink placeholder:text-ghost"
             />
           ) : doc?.summaryMd ? (
             <Markdown>{doc.summaryMd}</Markdown>
@@ -209,7 +209,7 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
         </div>
 
         {/* helpers */}
-        <div className="rounded-[16px] border border-line bg-panel p-5">
+        <div className="rounded-[6px] border border-line bg-panel p-5">
           <h2 className="m-0 mb-1 text-lg font-semibold">ตัวช่วยพิมพ์ของภาษานี้</h2>
           <p className="mb-4 text-sm text-mute">เปิด/ปิดได้ที่นี่ ใช้ในตัวแก้ไขโค้ดตอนเพิ่มและแก้ไขโค้ด ลองพิมพ์ในช่องด้านล่างได้เลย</p>
           <ul className="mb-4 flex flex-col gap-3">
@@ -227,7 +227,7 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
         </div>
 
         {/* snippets */}
-        <div className="rounded-[16px] border border-line bg-panel p-5">
+        <div className="rounded-[6px] border border-line bg-panel p-5">
           <h2 className="m-0 mb-1 text-lg font-semibold">โค้ดในภาษานี้</h2>
           <p className="mb-4 text-sm text-mute">เรียงจากที่จำได้น้อยที่สุด กดเพื่อไปฝึกทันที</p>
           {st.snippets.length === 0 ? (
@@ -240,7 +240,7 @@ export function LanguageSummary({ lang }: { lang: LangId }) {
                 <li key={s.id}>
                   <Link
                     href={`/practice/${s.id}`}
-                    className="flex items-center gap-3 rounded-[10px] border border-line px-3 py-2.5 text-ink no-underline hover:border-acc"
+                    className="flex items-center gap-3 rounded-[2px] border border-line px-3 py-2.5 text-ink no-underline hover:border-ink"
                   >
                     <span className="min-w-0 flex-1 truncate">{s.title}</span>
                     <span className="w-24">

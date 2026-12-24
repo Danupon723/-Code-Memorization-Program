@@ -3,34 +3,56 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root,
+.light {
+  --bg: #f3efe6;
+  --panel: #f7f4ec;
+  --chip: #eae5d8;
+  --line: #cbc4b3;
+  --ink: #181816;
+  --mute: #5f5b52;
+  --ghost: #77725f;
+  /* yellow marker: a fill under --onacc text, never a text colour */
+  --acc: #f4d547;
+  --onacc: #181816;
+  --accent: #8a5a00;
+  --ok: #1f6b3f;
+  --bad: #b3361f;
+  --inline-bg: #e6e0d0;
+  --inline-text: #7a2e1b;
+  color-scheme: light;
+}
+
 .dark {
-  --bg: #0b0f17;
-  --panel: #121826;
-  --line: #243049;
-  --ink: #e6edf7;
-  --mute: #97a3ba;
-  --ghost: #6b7a96;
-  --acc: #3ee6a8;
-  --acc2: #a78bfa;
-  --bad: #f0506e;
-  --chip: #1a2233;
-  --onacc: #05140e;
+  --bg: #181816;
+  --panel: #22211d;
+  --chip: #2c2a25;
+  --line: #454238;
+  --ink: #ede8db;
+  --mute: #b0aa9b;
+  --ghost: #9a9588;
+  --acc: #f4d547;
+  --onacc: #181816;
+  --accent: #f4d547;
+  --ok: #8fcf9f;
+  --bad: #f2a38f;
+  --inline-bg: #35322b;
+  --inline-text: #eaa57d;
   color-scheme: dark;
 }
 
-.light {
-  --bg: #f4f6fb;
-  --panel: #ffffff;
-  --line: #dde3ee;
-  --ink: #121826;
-  --mute: #556073;
-  --ghost: #8f99ab;
-  --acc: #0a7f58;
-  --acc2: #6d28d9;
-  --bad: #d92d4a;
-  --chip: #eaeef6;
-  --onacc: #ffffff;
-  color-scheme: light;
+/* code is always light ink on a dark sheet, in both themes */
+:root {
+  --code: #1b1a17;
+  --code-active: #24231f;
+  --code-line: #33312b;
+  --code-text: #ede8db;
+  --code-muted: #9a9588;
+  --code-bad: #f2a38f;
+  --syn-keyword: #f4d547;
+  --syn-string: #b5d99c;
+  --syn-number: #eaa57d;
+  --syn-function: #9cc4ee;
+  --syn-attr: #d8b4ea;
 }
 
 @theme inline {
@@ -41,10 +63,15 @@
   --color-mute: var(--mute);
   --color-ghost: var(--ghost);
   --color-acc: var(--acc);
-  --color-acc2: var(--acc2);
+  --color-onacc: var(--onacc);
+  --color-accent: var(--accent);
+  --color-ok: var(--ok);
   --color-bad: var(--bad);
   --color-chip: var(--chip);
-  --color-onacc: var(--onacc);
+  --color-code: var(--code);
+  --color-codeline: var(--code-line);
+  --color-codetext: var(--code-text);
+  --color-codemuted: var(--code-muted);
   --font-sans: var(--font-thai), system-ui, sans-serif;
   --font-mono: var(--font-code), ui-monospace, monospace;
 }
@@ -75,46 +102,196 @@ kbd,
 }
 
 a {
-  color: var(--acc);
-}
-}
-
-/* practice view */
-.ch-ok {
-  color: var(--acc);
-}
-.ch-bad {
-  color: #fff;
-  background: var(--bad);
-  border-radius: 2px;
-}
-.ch-todo {
-  color: var(--ghost);
-}
-.ch-cur {
   color: var(--ink);
-  box-shadow: inset 0 -3px var(--acc);
-  animation: cm-blink 1s steps(2) infinite;
-}
-.ch-shake {
-  animation:
-    cm-shake 0.25s,
-    cm-blink 1s steps(2) infinite;
-  box-shadow: inset 0 -3px var(--bad);
-  color: var(--bad);
+  text-decoration: underline;
 }
 
-@keyframes cm-blink {
-  50% {
-    box-shadow: none;
+button,
+label:has(> [role="switch"]) {
+  cursor: pointer;
+}
+
+::selection {
+  background: var(--acc);
+  color: var(--onacc);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+}
+
+/* typing effects, shared by lessons and the snippet editor */
+@keyframes ty-ink {
+  from {
+    transform: translateY(-5px) scale(1.5);
+    color: var(--acc);
   }
 }
-@keyframes cm-shake {
+@keyframes ty-blink {
+  55% {
+    opacity: 0.2;
+  }
+}
+/* two copies of each: alternating the name restarts the animation */
+@keyframes ty-shake-0 {
   25% {
-    transform: translateX(-2px);
+    transform: translateX(-4px);
   }
   75% {
-    transform: translateX(2px);
+    transform: translateX(4px);
+  }
+}
+@keyframes ty-shake-1 {
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+@keyframes ty-hit-0 {
+  40% {
+    transform: translateY(4px);
+    background: var(--ink);
+    color: var(--bg);
+  }
+}
+@keyframes ty-hit-1 {
+  40% {
+    transform: translateY(4px);
+    background: var(--ink);
+    color: var(--bg);
+  }
+}
+/* a yellow marker runs over the word, then lifts off to the right */
+@keyframes ty-sweep {
+  0% {
+    background-size: 0% 78%;
+    background-position: 0 60%;
+  }
+  28% {
+    background-size: 100% 78%;
+    background-position: 0 60%;
+  }
+  64% {
+    background-size: 100% 78%;
+    background-position: 100% 60%;
+  }
+  100% {
+    background-size: 0% 78%;
+    background-position: 100% 60%;
+  }
+}
+@keyframes ty-under-marker {
+  18% {
+    color: var(--code-text);
+  }
+  26%,
+  72% {
+    color: var(--onacc);
+  }
+  84% {
+    color: var(--code-text);
+  }
+}
+@keyframes ty-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes ty-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.92);
+  }
+}
+@keyframes ty-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(6deg) scale(2.2);
+  }
+}
+@keyframes ty-bump {
+  30% {
+    transform: scale(1.7) rotate(-6deg);
+    background: var(--acc);
+    color: var(--onacc);
+  }
+}
+
+.ty-code {
+  --gutter: 56px;
+  font-size: 16px;
+}
+.ty-caret {
+  left: var(--gutter);
+  transition: transform 0.09s ease-out;
+}
+.ty-caret-on {
+  animation: ty-blink 1.1s steps(1) 0.5s infinite;
+}
+.ty-ink {
+  display: inline-block;
+  white-space: pre;
+  animation: ty-ink 0.22s ease-out;
+}
+.ty-swept {
+  background: linear-gradient(var(--acc), var(--acc)) no-repeat 100% 60% / 0% 78%;
+  animation: ty-sweep 0.75s ease-out;
+}
+.ty-swept .ty-ink {
+  animation: ty-under-marker 0.75s ease-out;
+}
+.ty-wrong-0,
+.ty-wrong-1 {
+  display: inline-block;
+  white-space: pre;
+  border-radius: 2px;
+  background: var(--code-bad);
+  color: var(--code) !important;
+  animation: ty-shake-0 0.26s;
+}
+.ty-wrong-1 {
+  animation-name: ty-shake-1;
+}
+.ty-enter {
+  animation: ty-blink 1.1s steps(1) infinite;
+}
+.ty-check {
+  stroke-dasharray: 1;
+  animation: ty-draw 0.35s ease-out;
+}
+.ty-drop {
+  animation: ty-drop 0.42s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+.ty-stamp {
+  transform: rotate(-5deg);
+  animation: ty-stamp 0.4s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.ty-bump {
+  animation: ty-bump 0.5s;
+}
+.ty-hit-0 {
+  animation: ty-hit-0 0.16s;
+}
+.ty-hit-1 {
+  animation: ty-hit-1 0.16s;
+}
+.ty-miss-0 {
+  border-color: var(--bad);
+  animation: ty-shake-0 0.26s;
+}
+.ty-miss-1 {
+  border-color: var(--bad);
+  animation: ty-shake-1 0.26s;
+}
+
+@media (max-width: 760px) {
+  .ty-code {
+    --gutter: 36px;
+    font-size: 13.5px;
   }
 }
 
@@ -131,6 +308,28 @@ a {
     transform: translateY(110vh) rotate(560deg);
     opacity: 0;
   }
+}
+
+/* fresh ink in the snippet editor */
+@keyframes cm-ink-0 {
+  from {
+    background: var(--acc);
+    color: var(--onacc);
+  }
+}
+@keyframes cm-ink-1 {
+  from {
+    background: var(--acc);
+    color: var(--onacc);
+  }
+}
+.cm-ink-0,
+.cm-ink-0 * {
+  animation: cm-ink-0 0.3s ease-out;
+}
+.cm-ink-1,
+.cm-ink-1 * {
+  animation: cm-ink-1 0.3s ease-out;
 }
 
 /* CodeMirror inside our panels */
@@ -167,19 +366,22 @@ a {
 }
 .prose-note code {
   font-family: var(--font-mono);
-  background: var(--chip);
-  padding: 0 0.3em;
-  border-radius: 4px;
+  background: var(--inline-bg);
+  color: var(--inline-text);
+  padding: 2px 6px;
+  border-radius: 3px;
   font-size: 0.9em;
 }
 .prose-note pre {
-  background: var(--bg);
+  background: var(--code);
+  color: var(--code-text);
   padding: 0.6em 0.8em;
-  border-radius: 8px;
+  border-radius: 6px;
   overflow-x: auto;
 }
 .prose-note pre code {
   background: none;
+  color: inherit;
   padding: 0;
 }
 .prose-note table {
