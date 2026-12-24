@@ -8,7 +8,7 @@ import type { LangId } from "@/lib/languages";
 import { ALL_HELPERS } from "@/lib/helpers";
 import type { HelperSettings } from "@/lib/types";
 import { buildExtensions } from "@/lib/editor/extensions";
-import { detectIndent, practiceExtensions, targetWordsSource } from "@/lib/editor/practice";
+import { detectIndent, practiceExtensions, targetWordsSource, type PracticeEdit } from "@/lib/editor/practice";
 import { appHighlight, appTheme } from "@/lib/editor/theme";
 
 export interface PracticeChange {
@@ -34,7 +34,7 @@ export function PracticeEditor({
   helperSettings: HelperSettings | undefined;
   stopOnError: boolean;
   helpers: boolean;
-  onEdit: (info: { error: boolean; keystroke: boolean }) => void;
+  onEdit: (info: PracticeEdit) => void;
   onChange: (c: PracticeChange) => void;
   onFocusChange: (f: boolean) => void;
 }) {
@@ -98,6 +98,8 @@ export function PracticeEditor({
         closeBrackets: false,
         autocompletion: false,
         foldGutter: false,
+        // it would shift a line away from the target while typing, e.g. at "</"
+        indentOnInput: false,
         highlightActiveLine: true,
         defaultKeymap: true,
         completionKeymap: false,

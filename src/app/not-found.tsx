@@ -7,7 +7,7 @@ export default function NotFound() {
       <h1 className="mt-3 text-2xl font-bold">ไม่พบหน้านี้</h1>
       <p className="mt-2 text-mute">ลิงก์อาจผิด หรือหน้านี้ถูกลบไปแล้ว</p>
       <Link
-        href="/"
+        href="/library"
         className="mt-6 inline-flex h-11 items-center rounded-[10px] bg-acc px-5 font-semibold text-onacc no-underline"
       >
         กลับไปคลังโค้ด

@@ -14,12 +14,12 @@ function Card({ l, i, snippets, doc }: { l: LangMeta; i: number; snippets: Snipp
       <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.03 }}>
         <Link
           href={`/languages/${l.id}`}
-          className="flex h-full flex-col gap-2 rounded-[14px] border border-line bg-panel p-4 text-ink no-underline transition hover:-translate-y-1 hover:border-acc"
+          className="flex h-full flex-col gap-2 rounded-[6px] border border-line bg-panel p-4 text-ink no-underline transition-colors hover:border-ink"
         >
           <div className="flex items-center gap-2">
             <LangDot lang={l.id} />
             <span className="font-semibold">{l.label}</span>
-            <span className="ml-auto rounded-full bg-chip px-2 py-0.5 text-xs text-mute">
+            <span className="ml-auto rounded-[2px] bg-chip px-2 py-0.5 text-xs text-mute">
               {l.kind === "framework" ? "เฟรมเวิร์ก" : "ภาษา"}
             </span>
           </div>

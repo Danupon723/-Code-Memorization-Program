@@ -36,7 +36,7 @@ export function LibraryView() {
           <h1 className="m-0 text-[32px] font-bold leading-tight tracking-tight">คลังโค้ดของฉัน</h1>
           <p className="mt-1 text-mute">เลือกโค้ดแล้วฝึกพิมพ์ตามได้ทุกเวลา ยิ่งฝึก แถบความจำยิ่งเต็ม</p>
         </div>
-        <label className="flex h-11 flex-[0_1_320px] items-center gap-2 rounded-[10px] border border-line bg-panel px-3.5 focus-within:border-acc">
+        <label className="flex h-11 flex-[0_1_320px] items-center gap-2 rounded-[2px] border border-line bg-panel px-3.5 focus-within:border-ink">
           <IconSearch className="text-mute" />
           <span className="sr-only">ค้นหาโค้ด</span>
           <input
@@ -67,9 +67,9 @@ export function LibraryView() {
       {!loaded ? (
         <p className="py-12 text-center text-mute">กำลังโหลดคลังโค้ด…</p>
       ) : snippets.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line px-4 py-14 text-center">
+        <div className="rounded-[6px] border border-dashed border-line px-4 py-14 text-center">
           <p className="mb-4 text-mute">ยังไม่มีโค้ดในคลัง เริ่มจากโค้ดที่อยากจำสักชิ้น</p>
-          <Link href="/add" className="rounded-[10px] bg-acc px-5 py-3 font-semibold text-onacc no-underline">
+          <Link href="/add" className="rounded-[2px] bg-acc px-5 py-3 font-semibold text-onacc no-underline">
             เพิ่มโค้ดแรก
           </Link>
         </div>

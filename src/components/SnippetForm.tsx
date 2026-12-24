@@ -15,13 +15,13 @@ import { DIFF_LABEL } from "./ui";
 
 const CodeEditor = dynamic(() => import("./CodeEditor").then((m) => m.CodeEditor), {
   ssr: false,
-  loading: () => <div className="h-[320px] rounded-[12px] border border-line bg-panel" />,
+  loading: () => <div className="h-[320px] rounded-[6px] border border-line bg-panel" />,
 });
 
 const MAX_BYTES = 200 * 1024;
 
 const inputCls =
-  "h-11 rounded-[10px] border border-line bg-panel px-3 text-ink outline-none focus:border-acc placeholder:text-ghost";
+  "h-11 rounded-[2px] border border-line bg-panel px-3 text-ink outline-none focus:border-ink placeholder:text-ghost";
 
 export function SnippetForm({ existing }: { existing?: Snippet }) {
   const { repo, languages } = useData();
@@ -86,7 +86,7 @@ export function SnippetForm({ existing }: { existing?: Snippet }) {
         router.push(`/practice/${existing.id}`);
       } else {
         await repo.createSnippet(data);
-        router.push("/");
+        router.push("/library");
       }
     } catch {
       setErr("บันทึกไม่สำเร็จ ลองอีกครั้ง");
@@ -98,7 +98,7 @@ export function SnippetForm({ existing }: { existing?: Snippet }) {
     if (!repo || !existing) return;
     if (!window.confirm(`ลบ “${existing.title}” ออกจากคลัง?`)) return;
     await repo.deleteSnippet(existing.id);
-    router.push("/");
+    router.push("/library");
   };
 
   const groups = [
@@ -146,8 +146,8 @@ export function SnippetForm({ existing }: { existing?: Snippet }) {
                     key={d}
                     onClick={() => setDiff(d)}
                     aria-pressed={diff === d}
-                    className={`h-11 flex-1 rounded-[10px] border border-line text-sm font-medium ${
-                      diff === d ? "border-acc bg-acc text-onacc" : "bg-panel text-ink"
+                    className={`h-11 flex-1 rounded-[2px] border border-line text-sm font-medium ${
+                      diff === d ? "border-ink bg-acc text-onacc" : "bg-panel text-ink"
                     }`}
                   >
                     {DIFF_LABEL[d]}
@@ -167,13 +167,13 @@ export function SnippetForm({ existing }: { existing?: Snippet }) {
               e.preventDefault();
               readFile(e.dataTransfer.files?.[0]);
             }}
-            className={`flex flex-wrap items-center gap-3 rounded-[12px] border border-dashed px-4 py-3 text-sm transition ${
-              drag ? "border-acc bg-chip" : "border-line bg-panel"
+            className={`flex flex-wrap items-center gap-3 rounded-[6px] border border-dashed px-4 py-3 text-sm transition ${
+              drag ? "border-ink bg-chip" : "border-line bg-panel"
             }`}
           >
-            <IconUpload className="text-acc" />
+            <IconUpload className="text-accent" />
             <span className="text-mute">ลากไฟล์มาวางที่นี่ (ไม่เกิน 200 KB) หรือ</span>
-            <button onClick={() => fileRef.current?.click()} className="h-9 rounded-lg border border-line px-3 text-ink hover:border-acc">
+            <button onClick={() => fileRef.current?.click()} className="h-9 rounded-[2px] border border-line px-3 text-ink hover:border-ink">
               เลือกไฟล์
             </button>
             <input ref={fileRef} type="file" className="hidden" onChange={(e) => readFile(e.target.files?.[0])} />
@@ -186,7 +186,7 @@ export function SnippetForm({ existing }: { existing?: Snippet }) {
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
-          <div className="rounded-[14px] border border-line bg-panel p-4">
+          <div className="rounded-[6px] border border-line bg-panel p-4">
             <div className="mb-2 flex items-center justify-between text-sm font-semibold">
               ตัวช่วยพิมพ์ของ {langMeta(lang).label}
               <Link href={`/languages/${lang}`} className="text-xs font-normal">
@@ -196,7 +196,7 @@ export function SnippetForm({ existing }: { existing?: Snippet }) {
             <ul className="flex flex-col gap-2">
               {activeHelpers.map((h) => (
                 <li key={h} className="text-sm">
-                  <span className="text-acc">●</span> {HELPER_INFO[h].name}
+                  <span className="text-accent">●</span> {HELPER_INFO[h].name}
                   <span className="block pl-4 text-xs text-mute">{HELPER_INFO[h].desc}</span>
                 </li>
               ))}
@@ -210,7 +210,7 @@ export function SnippetForm({ existing }: { existing?: Snippet }) {
               onChange={(e) => setNotes(e.target.value)}
               rows={9}
               placeholder={"อธิบายภาพรวม (รองรับ Markdown)\n#3-5 โน้ตสำหรับบรรทัด 3 ถึง 5\n#8 โน้ตสำหรับบรรทัด 8"}
-              className="rounded-[10px] border border-line bg-panel p-3 font-normal text-ink outline-none focus:border-acc placeholder:text-ghost"
+              className="rounded-[2px] border border-line bg-panel p-3 font-normal text-ink outline-none focus:border-ink placeholder:text-ghost"
             />
             <span className="text-xs font-normal text-mute">
               ขึ้นต้นบรรทัดด้วย <code className="font-mono">#3-5</code> เพื่อผูกโน้ตกับบรรทัด
@@ -224,12 +224,12 @@ export function SnippetForm({ existing }: { existing?: Snippet }) {
           <button
             onClick={save}
             disabled={saving || !repo}
-            className="h-12 rounded-[10px] bg-acc font-semibold text-onacc hover:brightness-110 disabled:opacity-60"
+            className="h-12 rounded-[2px] bg-acc font-semibold text-onacc hover:border-ink disabled:opacity-60"
           >
             {saving ? "กำลังบันทึก…" : existing ? "บันทึกการแก้ไข" : "บันทึกลงคลัง"}
           </button>
           {existing && (
-            <button onClick={remove} className="flex h-11 items-center justify-center gap-2 rounded-[10px] border border-line text-bad hover:border-bad">
+            <button onClick={remove} className="flex h-11 items-center justify-center gap-2 rounded-[2px] border border-line text-bad hover:border-bad">
               <IconTrash size={16} /> ลบโค้ดนี้
             </button>
           )}
